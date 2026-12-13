@@ -102,11 +102,13 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             total, first, last = store.summary()
             files = store.files()
-        return page(request, "imports.html", total=total, first=first, last=last, files=files, env_ok=settings() is not None)
+        return page(request, "imports.html", total=total, first=first, last=last, files=files, env_ok=demo or settings() is not None)
 
     @app.post("/imports/upload")
     async def upload(request: Request):
         """One CSV per request (raw body, name in X-Filename): the page sends the dropped files one after another."""
+        if demo:
+            raise HTTPException(403, "Uploads are disabled in demo mode, so none of your own files can end up in the temporary demo database.")
         name = Path(unquote(request.headers.get("x-filename", ""))).name
         if not name.lower().endswith(".csv") or name.startswith(".") or len(name) > 150 or any(ord(c) < 32 for c in name):
             raise HTTPException(400, "Only .csv files with a reasonable name are accepted.")

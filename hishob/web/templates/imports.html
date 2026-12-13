@@ -5,6 +5,9 @@
 {% if not env_ok %}
 <p class="notice warn">No <code>.env</code> file found. Copy <code>.env.example</code> to <code>.env</code> and add your account numbers, then reload.</p>
 {% endif %}
+{% if demo %}
+<section class="card"><h2>Importing is off in demo mode</h2><p>The demo database holds synthetic data only, so you cannot add files here. Restart without <code>--demo</code> to import your own exports.</p></section>
+{% else %}
 <section class="card">
   <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose or drop CSV exports">
     <strong>Drop your CSV exports here</strong>
@@ -13,6 +16,7 @@
   </div>
   <ul id="results" class="results" aria-live="polite"></ul>
 </section>
+{% endif %}
 <section class="card">
   <h2>In the database</h2>
   {% if total %}
@@ -24,4 +28,4 @@
   {% else %}<p class="muted">Nothing imported yet.</p>{% endif %}
 </section>
 {% endblock %}
-{% block scripts %}<script src="/static/imports.js"></script>{% endblock %}
+{% block scripts %}{% if not demo %}<script src="/static/imports.js"></script>{% endif %}{% endblock %}

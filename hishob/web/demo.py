@@ -31,8 +31,8 @@ class Demo:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def sweep_stale(older_than_s: float = 3600, tmp: Path | None = None) -> None:
-    """A demo killed by SIGTERM cannot clean up after itself (Ctrl+C does): remove leftovers from earlier runs."""
+def sweep_stale(older_than_s: float = 86400, tmp: Path | None = None) -> None:
+    """A demo killed by SIGTERM cannot clean up after itself (Ctrl+C does): remove leftovers from earlier runs (a day old, so a running demo is safe)."""
     root = tmp or Path(tempfile.gettempdir())
     for d in root.glob("hishob-demo-*"):
         try:

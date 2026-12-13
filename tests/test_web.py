@@ -206,8 +206,21 @@ def test_stale_demo_folders_are_swept_but_fresh_ones_and_other_folders_stay(tmp_
     old, fresh, other = tmp_path / "hishob-demo-old", tmp_path / "hishob-demo-new", tmp_path / "keep-me"
     for d in (old, fresh, other):
         d.mkdir()
-    past = time.time() - 7200
+    past = time.time() - 3 * 86400
     os.utime(old, (past, past))
     os.utime(other, (past, past))
     sweep_stale(tmp=tmp_path)
     assert not old.exists() and fresh.exists() and other.exists()
+
+
+def test_demo_mode_refuses_uploads_and_hides_the_drop_zone(demo, tmp_path):
+    c = TestClient(create_app(tmp_path / "d.db", demo.dir / "demo.env", rules=lambda: demo.rules, demo=True), base_url=HOST)
+    page = c.get("/imports").text
+    assert "Importing is off in demo mode" in page and 'id="drop"' not in page and "imports.js" not in page
+    token = page.split('name="csrf-token" content="')[1].split('"')[0]
+    r = c.post("/imports/upload", content=sorted(demo.dir.glob("*.csv"))[0].read_bytes(),
+               headers={"X-CSRF-Token": token, "X-Filename": "a.csv"})
+    assert r.status_code == 403
+    from hishob.store import Store
+    with Store(tmp_path / "d.db") as store:
+        assert store.summary()[0] == 0                              # nothing was stored

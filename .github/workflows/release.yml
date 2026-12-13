@@ -1,7 +1,7 @@
 name: Release
 
 # Keeps a release PR open that bumps the version and writes CHANGELOG.md from Conventional Commit titles on main.
-# Merging that PR (a one-way door: needs the human approval, see door-rules.json) creates the vX.Y.Z tag and the GitHub Release.
+# Merging that PR (done by the maintainer, never automatically) creates the vX.Y.Z tag and the GitHub Release.
 # Config: release-please-config.json and .release-please-manifest.json.
 
 on:

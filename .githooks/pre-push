@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Independent AI review of the branch being pushed (scripts/review_local.py). Skip once with SKIP_AI_REVIEW=1 git push.
+set -u
+[ "${SKIP_AI_REVIEW:-}" = "1" ] && exit 0
+command -v python3 >/dev/null 2>&1 || { echo "AI review skipped: python3 not found"; exit 0; }
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref _remote_sha; do
+  case "$local_ref" in refs/heads/*) ;; *) continue ;; esac     # branches only, not tags
+  [ "$local_sha" = "$zero" ] && continue                          # deleting a branch
+  [ "$remote_ref" = "refs/heads/main" ] && continue               # main is protected on GitHub anyway
+  python3 "$root/scripts/review_local.py" --head "$local_sha" --branch "${remote_ref#refs/heads/}" --comment </dev/null
+  [ $? -eq 3 ] && exit 1                                          # 3 = blocking findings; any other failure never blocks a push
+done
+exit 0

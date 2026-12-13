@@ -14,8 +14,8 @@ def f(name, status="modified", add=5, dele=1, patch=""):
     return {"filename": name, "status": status, "additions": add, "deletions": dele, "patch": patch}
 
 
-def door(files, title="feat: x", labels=(), author="Chinmay19", draft=False):
-    return classify(files, title, set(labels), author, draft, CFG)
+def door(files, title="feat: x", labels=(), author="Chinmay19", draft=False, verdict="pass"):
+    return classify(files, title, set(labels), author, draft, CFG, verdict)
 
 
 @pytest.mark.parametrize("files", [
@@ -24,7 +24,6 @@ def door(files, title="feat: x", labels=(), author="Chinmay19", draft=False):
     [f("rules.toml")],
     [f("docs/ROADMAP.md")],
     [f("hishob/store.py", patch="+    def new_helper(self):\n+        return 1")],      # store code without a schema change
-    [f("pyproject.toml", patch='-    "reportlab>=4.0",\n+    "reportlab>=4.1",')],
 ])
 def test_everyday_changes_are_two_way_doors_and_auto_merge_for_trusted_authors(files):
     r = door(files)
@@ -127,12 +126,91 @@ def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog()
     assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"
 
 
-def test_only_two_way_prs_from_trusted_authors_auto_merge_and_the_hold_label_stops_it():
-    one_way = [f(".github/workflows/ci.yml")]
-    assert door(one_way)["door"] == "one-way" and door(one_way)["auto_merge"] is False     # waits for the maintainer
-    assert door(one_way, author="dependabot[bot]")["auto_merge"] is False
+def test_the_owners_prs_auto_merge_only_with_a_passing_review_of_the_head_commit():
+    big, two_way = [f("hishob/big.py", add=1500, dele=1)], [f("README.md")]       # a one-way door that is not a sensitive file
+    assert door(big)["door"] == "one-way"
+    for files in (big, two_way):
+        assert door(files, verdict="pass")["auto_merge"] is True            # the AI review is the gate
+        assert door(files, verdict="fail")["auto_merge"] is False           # blocking findings: stop, fix, re-review
+        assert door(files, verdict="none")["auto_merge"] is False           # no review of this exact commit yet
+
+
+@pytest.mark.parametrize("path", [
+    ".github/workflows/ci.yml", ".githooks/pre-push", "scripts/review_local.py", "scripts/ai_verdict.py", "scripts/classify_door.py",
+    "scripts/check_privacy.py", ".privacy-allow", "hishob/migrations/0003_x.sql", "LICENSE", "Dockerfile", "deploy/run.sh",
+    "release-please-config.json",
+])
+def test_sensitive_files_are_always_merged_by_hand_even_with_a_passing_review(path):
+    r = door([f(path)], verdict="pass")
+    assert r["sensitive"] is True
+    assert r["auto_merge"] is False
+
+
+def test_schema_and_license_edits_are_sensitive_too():
+    schema = f("hishob/store.py", patch="@@\n+    conn.execute('ALTER TABLE t ADD COLUMN x')")
+    assert door([schema], verdict="pass")["auto_merge"] is False
+    assert door([f("hishob/store.py", patch="@@\n+    return 1")], verdict="pass")["auto_merge"] is True
+    assert door([f("README.md")], verdict="pass")["sensitive"] is False
+
+
+def test_dependabot_has_no_local_reviewer_so_only_two_way_prs_auto_merge():
+    one_way, two_way = [f(".github/workflows/ci.yml")], [f("README.md")]
+    assert door(two_way, author="dependabot[bot]", verdict="none")["auto_merge"] is True
+    assert door(one_way, author="dependabot[bot]", verdict="none")["auto_merge"] is False
+    assert door(two_way, author="dependabot[bot]", verdict="fail")["auto_merge"] is True       # the verdict is irrelevant for bots
+
+
+def test_nobody_else_auto_merges_and_the_hold_label_and_drafts_stop_it():
     two_way = [f("README.md")]
-    assert door(two_way)["auto_merge"] is True and door(two_way, author="dependabot[bot]")["auto_merge"] is True
-    assert door(two_way, author="stranger")["auto_merge"] is False                           # strangers always need a manual merge
+    assert door(two_way, author="stranger")["auto_merge"] is False
+    assert door(two_way, author="github-actions[bot]")["auto_merge"] is False                   # the release PR is merged by hand
     assert door(two_way, draft=True)["auto_merge"] is False
-    assert door(two_way, labels=["needs-human-approval"])["auto_merge"] is False            # the hold label
+    assert door(two_way, labels=["needs-human-approval"])["auto_merge"] is False
+
+
+def test_renaming_a_sensitive_file_does_not_hide_it():
+    renamed = {**f("docs/notes.md", status="renamed"), "previous_filename": ".githooks/pre-push"}
+    r = door([renamed], verdict="pass")
+    assert r["sensitive"] is True and r["auto_merge"] is False
+
+
+def test_dependency_test_deletion_and_lockfile_changes_are_sensitive():
+    dep = f("pyproject.toml", patch='@@\n-  "pypdf>=4",\n+  "evilpkg>=1",')
+    assert door([dep], verdict="pass")["auto_merge"] is False
+    assert door([f("uv.lock")], verdict="pass")["auto_merge"] is False
+    assert door([f("tests/test_x.py", status="removed")], verdict="pass")["auto_merge"] is False
+    assert door([f("pyproject.toml", patch='@@\n+  "pkg @ git+https://example.invalid/x.git",')], verdict="pass")["auto_merge"] is False   # unpinned
+    assert door([f("README.md")], title="build(deps): Bump x from 1.0 to 2.0", verdict="pass")["auto_merge"] is False
+
+
+def test_a_dependency_bump_by_dependabot_still_auto_merges_when_two_way():
+    bump = f("pyproject.toml", patch='-    "reportlab>=4.0",\n+    "reportlab>=4.1",')
+    r = door([bump], author="dependabot[bot]", title="chore(deps): Bump reportlab from 4.0 to 4.1")
+    assert r["door"] == "two-way" and r["auto_merge"] is True
+    assert door([bump], verdict="pass")["auto_merge"] is False          # the owner's own dependency edits need a human
+
+
+@pytest.mark.parametrize("path", ["CLAUDE.md", "AGENTS.md", ".claude/settings.json"])
+def test_files_that_instruct_the_reviewer_are_sensitive(path):
+    r = door([f(path)], verdict="pass")
+    assert r["sensitive"] is True and r["auto_merge"] is False
+
+
+@pytest.mark.parametrize("path", ["docs/CLAUDE.md", "sub/dir/AGENTS.md", "pkg/.claude/settings.json"])
+def test_nested_reviewer_instruction_files_are_sensitive(path):
+    assert door([f(path)], verdict="pass")["auto_merge"] is False
+
+
+def test_a_missing_patch_on_a_schema_or_license_file_is_treated_as_sensitive():
+    huge = f("hishob/store.py", patch=None)           # GitHub omits `patch` for very large diffs
+    assert door([huge], verdict="pass")["auto_merge"] is False
+
+
+@pytest.mark.parametrize("path", ["web/pyproject.toml", "tools/requirements-dev.txt", "x/uv.lock"])
+def test_nested_dependency_files_are_sensitive(path):
+    assert door([f(path)], verdict="pass")["auto_merge"] is False
+
+
+@pytest.mark.parametrize("path", ["svc/Dockerfile", "svc/docker-compose.yml", "sub/LICENSE", "sub/.gitignore", "sub/.privacy-allow"])
+def test_nested_copies_of_protected_files_are_sensitive(path):
+    assert door([f(path)], verdict="pass")["auto_merge"] is False

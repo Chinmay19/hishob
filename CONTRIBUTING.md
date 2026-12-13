@@ -23,10 +23,24 @@ uv run ruff check .
 5. Releases are cut from `main` with semantic-version tags (`v0.2.0`).
 
 ## How PRs get merged
-1. Branch from `main`, open a PR with a Conventional Commit title (it becomes the squash commit and drives the changelog).
-2. A bot labels the PR and comments whether it is a **two-way door** (easy to undo) or a **one-way door** (hard to undo: schema/migrations, CI and privacy-guard changes, license, Docker/deploy files, breaking changes, major dependency bumps, deleting tests, very large code PRs) and why. Rules: `.github/door-rules.json`.
-3. **Two-way** PRs from the owner and Dependabot **auto-merge (squash) as soon as the required checks are green**: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report. Add the label `needs-human-approval` (or run `gh pr merge --disable-auto`) to hold one back.
-4. **One-way** PRs never auto-merge: they wait until the maintainer merges them by hand, which is the approval. So do anyone else's PR and the release PR.
+1. Branch from `main`. Commit; **`git push` runs the local AI review** (see below). Blocking findings stop the push: fix them, push again, the review re-runs.
+2. Open a PR with a Conventional Commit title (it becomes the squash commit and drives the changelog). The push already posted the review verdict on the PR if it existed; otherwise run `python3 scripts/review_local.py --comment` once.
+3. A bot labels the PR a **two-way door** (easy to undo) or a **one-way door** (hard to undo: schema/migrations, CI and privacy-guard changes, license, Docker/deploy files, breaking changes, major dependency bumps, deleting tests, very large code PRs) and comments why. Rules: `.github/door-rules.json`. The label is information only.
+4. **Auto-merge turns on by itself** when the required checks can decide the merge:
+   - the owner's PRs, one-way or two-way: when the verdict comment for the PR's *current head commit* says "no blocking findings". A new commit needs a new review. The merge is pinned to that reviewed commit.
+   - **except sensitive files**, which the maintainer always merges by hand: `.github/**`, `.githooks/**`, the review and classifier scripts, the privacy guard, migrations, schema or license edits, Docker/deploy files, `release-please-config.json`. The bot comment says "Merge by hand".
+   - Dependabot's PRs (no local reviewer): only if they are two-way.
+   The PR then squash-merges as soon as the required checks are green: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report.
+5. The label `needs-human-approval` (or `gh pr merge --disable-auto`) holds any PR back. Anyone else's PR and the release PR are merged by the maintainer by hand.
+
+## Local AI review
+`.githooks/pre-push` runs `scripts/review_local.py`: a separate headless Claude session (`claude -p`, your normal login, no API key, about $0.10-0.30 per review)
+that reads the diff in a throw-away checkout of the pushed commit and returns findings. It gets only Read, Grep and Glob, not your home folder or the real checkout, and no hooks
+or project settings from the reviewed commit. It checks privacy, correctness, migrations, tests, workflow security and needless complexity.
+- `blocker` / `major` findings stop the push (exit code 3). Fix and push again. `SKIP_AI_REVIEW=1 git push` skips it once, but then no verdict exists and nothing auto-merges.
+- A review of a diff over 150k characters, or one that lists no files it checked, is inconclusive: no verdict is posted, so nothing auto-merges.
+- If the reviewer cannot run (CLI missing, timeout) the push goes through with a warning, and again nothing auto-merges without a verdict.
+- The script, not the agent, posts the verdict comment (`<!-- ai-review-local sha=... -->`), so the agent never has GitHub access. Results are cached per base and commit; `--force` reviews again.
 
 ## Releases
 Versions follow [SemVer](https://semver.org). `feat:` bumps the minor version (while below 1.0), `fix:` the patch, and a `!` or `BREAKING CHANGE` marks a breaking change.

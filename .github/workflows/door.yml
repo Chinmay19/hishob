@@ -1,8 +1,12 @@
 name: PR type
 
-# Labels every PR as a TWO-WAY door (easy to undo) or a ONE-WAY door (hard to undo) and comments why. Two-way PRs from the owner
-# and Dependabot get auto-merge (they merge when the required checks in ci.yml pass); one-way PRs wait for the maintainer to merge by hand.
-# Add the label `needs-human-approval` to a PR to keep auto-merge off ("hold"). Rules: .github/door-rules.json, logic: scripts/classify_door.py.
+# Labels every PR as a TWO-WAY door (easy to undo) or a ONE-WAY door (hard to undo) and comments why (flag only; it blocks nothing).
+# Auto-merge is switched on for a PR when its required checks may decide the merge:
+#   * the owner's PRs (either door): the local AI review (scripts/review_local.py) posted a verdict for the PR's CURRENT head commit with
+#     no blocker/major finding, see scripts/ai_verdict.py. A new commit needs a new review; blocking findings stop the push locally.
+#   * Dependabot's PRs (no local reviewer): only when the change is a two-way door.
+# Anyone else's PRs and the release PR are merged by the maintainer by hand. The label `needs-human-approval` holds any PR back.
+# Rules: .github/door-rules.json, logic: scripts/classify_door.py.
 #
 # SECURITY: this uses pull_request_target, so it runs the version of this file (and of the rules) that is on the base branch.
 # It never checks out or executes code from the PR; it only reads the file list through the API. Untrusted values (title,
@@ -29,10 +33,25 @@ jobs:
     outputs:
       door: ${{ steps.c.outputs.door }}
       auto_merge: ${{ steps.c.outputs.auto_merge }}
+      sensitive: ${{ steps.c.outputs.sensitive }}
+      head_sha: ${{ steps.v.outputs.head_sha }}
       title_ok: ${{ steps.c.outputs.title_ok }}
       reasons: ${{ steps.c.outputs.reasons }}
     steps:
       - uses: actions/checkout@v7        # for pull_request_target this is the base branch: trusted code and rules
+      - id: v
+        name: Local AI review verdict for the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # the event payload is a snapshot (a re-run would see an old head): ask GitHub for the live head commit
+          SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" > "$RUNNER_TEMP/comments.json"
+          echo "head_sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "verdict=$(python3 scripts/ai_verdict.py --comments "$RUNNER_TEMP/comments.json" --owner "$OWNER" --sha "$SHA")" >> "$GITHUB_OUTPUT"
       - id: c
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,9 +61,10 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           DRAFT: ${{ github.event.pull_request.draft }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          VERDICT: ${{ steps.v.outputs.verdict }}
         run: |
           gh api --paginate --slurp "repos/$REPO/pulls/$PR/files" > "$RUNNER_TEMP/files.json"
-          args=(--files "$RUNNER_TEMP/files.json" --title "$TITLE" --labels "$LABELS" --author "$AUTHOR")
+          args=(--files "$RUNNER_TEMP/files.json" --title "$TITLE" --labels "$LABELS" --author "$AUTHOR" --verdict "$VERDICT")
           if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
           python3 scripts/classify_door.py "${args[@]}" >> "$GITHUB_OUTPUT"
       - name: Label the PR
@@ -54,8 +74,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           DOOR: ${{ steps.c.outputs.door }}
         run: |
-          gh label create "door:one-way" --repo "$REPO" --color B60205 --description "Hard to reverse " --force
-          gh label create "door:two-way" --repo "$REPO" --color 0E8A16 --description "Easy to reverse " --force
+          gh label create "door:one-way" --repo "$REPO" --color B60205 --description "Hard to reverse (flag only)" --force
+          gh label create "door:two-way" --repo "$REPO" --color 0E8A16 --description "Easy to reverse (flag only)" --force
           if [ "$DOOR" = "one-way" ]; then add="door:one-way"; remove="door:two-way"; else add="door:two-way"; remove="door:one-way"; fi
           gh pr edit "$PR" --repo "$REPO" --add-label "$add"
           gh pr edit "$PR" --repo "$REPO" --remove-label "$remove" || true
@@ -67,6 +87,11 @@ jobs:
           DOOR: ${{ steps.c.outputs.door }}
           AUTO: ${{ steps.c.outputs.auto_merge }}
           REASONS: ${{ steps.c.outputs.reasons }}
+          VERDICT: ${{ steps.v.outputs.verdict }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ steps.v.outputs.head_sha }}
+          SENSITIVE: ${{ steps.c.outputs.sensitive }}
         run: |
           marker="<!-- door-gate -->"
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n1)
@@ -76,9 +101,15 @@ jobs:
             kind="**PR type: two-way door** (easy to undo)"; why="Nothing here is hard to reverse."
           fi
           if [ "$AUTO" = "true" ]; then
-            merge="Auto-merge is on: it merges when the required checks pass. To stop it, add the label \`needs-human-approval\` or run \`gh pr merge --disable-auto\`."
-          elif [ "$DOOR" = "one-way" ]; then
-            merge="**Waiting for the maintainer:** this will not merge by itself. Merge it by hand once you are happy with it and the required checks pass."
+            merge="Auto-merge is on: CI and the local AI review of this commit are clean, so it merges when the required checks pass. To stop it, add the label \`needs-human-approval\` or run \`gh pr merge --disable-auto\`."
+          elif [ "$SENSITIVE" = "true" ] && [ "$AUTHOR" = "$OWNER" ]; then
+            merge="**Merge by hand:** this touches sensitive files (the gate itself, CI, privacy guard, migrations, license, deploy), so it never auto-merges on an AI verdict."
+          elif [ "$VERDICT" = "fail" ]; then
+            merge="**Stopped:** the local AI review found blocking findings for this commit (see its comment). Fix them and push; the review re-runs before the push. Auto-merge stays off."
+          elif [ "$AUTHOR" = "$OWNER" ] && [ "$VERDICT" = "pass" ]; then
+            merge="The AI review passed, but auto-merge is off because this PR is a draft or carries the hold label."
+          elif [ "$AUTHOR" = "$OWNER" ]; then
+            merge="**Waiting for the local AI review of this exact commit.** Push through the pre-push hook, or run \`python3 scripts/review_local.py --comment\`. Auto-merge stays off until a non-blocking verdict for commit \`${SHA:0:10}\` is posted."
           else
             merge="Auto-merge is off for this PR: merge it yourself when the required checks pass."
           fi
@@ -102,6 +133,9 @@ jobs:
   automerge:
     name: Auto-merge (owner and Dependabot PRs)
     needs: classify
+    # Also runs when `classify` failed: then auto-merge is switched OFF, so a reviewed earlier commit cannot ride along with a newer unreviewed one.
+    # Skipped only when this run itself was cancelled (a newer run for the same PR replaces it).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -113,9 +147,11 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           AUTO: ${{ needs.classify.outputs.auto_merge }}
+          CLASSIFY: ${{ needs.classify.result }}
+          HEAD_SHA: ${{ needs.classify.outputs.head_sha }}
         run: |
-          if [ "$AUTO" = "true" ]; then
-            gh pr merge "$PR" --repo "$REPO" --auto --squash        # merges only after every required check is green
+          if [ "$CLASSIFY" = "success" ] && [ "$AUTO" = "true" ]; then
+            gh pr merge "$PR" --repo "$REPO" --auto --squash --match-head-commit "$HEAD_SHA"   # only that reviewed commit, and only after every required check is green
           else
             gh pr merge "$PR" --repo "$REPO" --disable-auto || true
           fi

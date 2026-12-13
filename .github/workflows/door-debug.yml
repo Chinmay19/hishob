@@ -8,8 +8,8 @@ name: Door debug
 # through the API. Untrusted values (title, author) are passed through env vars, never interpolated into shell code.
 
 on:
-  push:
-    branches: [debug/door-startup]
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
 
 permissions: {}
 

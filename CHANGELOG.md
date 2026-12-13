@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/Chinmay19/hishob/compare/v0.1.0...v0.2.0) (2026-12-13)
+
+
+### Features
+
+* **store:** SQL migrations with a version-tracking runner (A2.1) ([#63](https://github.com/Chinmay19/hishob/issues/63)) ([3855b84](https://github.com/Chinmay19/hishob/commit/3855b847e03b31398bd44cf27610c2d69e325e84))
+
+
+### CI
+
+* auto-merge two-way PRs only; one-way PRs wait for a manual merge ([#67](https://github.com/Chinmay19/hishob/issues/67)) ([bfd1cd3](https://github.com/Chinmay19/hishob/commit/bfd1cd3b80abe4cf6c238dff5de1fe1cdfd41aa8))
+* stop forcing the release version now that v0.1.0 is out ([#62](https://github.com/Chinmay19/hishob/issues/62)) ([081aa0f](https://github.com/Chinmay19/hishob/commit/081aa0f02be3a6355eeba72d300adeaa6a6d565b))
+* sync uv.lock on the release PR branch ([#66](https://github.com/Chinmay19/hishob/issues/66)) ([0e4c8b7](https://github.com/Chinmay19/hishob/commit/0e4c8b7e528fceb58422347fd284b086f4c0c25c))
+* turn the door gate into an informational PR type flag; auto-merge on green CI ([#65](https://github.com/Chinmay19/hishob/issues/65)) ([481195d](https://github.com/Chinmay19/hishob/commit/481195d45be32868a05ffbe78036b61b17bfed16))
+
 ## 0.1.0 (2026-12-13)
 
 

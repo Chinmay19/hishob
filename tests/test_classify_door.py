@@ -122,4 +122,6 @@ def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog()
     r = door([f("CHANGELOG.md"), f("pyproject.toml")], title="chore(main): release 0.2.0", author="github-actions[bot]")
     assert r["door"] == "one-way" and r["auto_merge"] is False
     assert any("release PR" in x for x in r["reasons"])
+    for title in ("chore: release 0.2.0", "chore(main): release hishob 0.1.0", "chore(main): release v1.0.0"):
+        assert door([f("CHANGELOG.md")], title=title, author="github-actions[bot]")["door"] == "one-way", title
     assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"

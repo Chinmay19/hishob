@@ -102,13 +102,13 @@ Finance stays first: it is the deepest feature and the other modules reuse its p
 ---
 
 ## Platform stories (R)
-Repo, CI and release engineering. IDs are **R1-R10**; they are not priorities (priorities are the labels P0-P3). Tracked under the
+Repo, CI and release engineering. IDs are **R1-R11**; they are not priorities (priorities are the labels P0-P3). Tracked under the
 Platform epic (#12).
 
 | ID | Story | Issue | Priority | Status |
 |---|---|---|---|---|
 | R1 | CI: privacy guard, lint, tests on 3.11 and 3.13, demo report | #39 | P1 | done |
-| R2 | Door flag: label and comment each PR as one-way or two-way; two-way PRs from the owner and Dependabot auto-merge on green CI, one-way PRs wait for a manual merge | #40 | P1 | done (simplified: no approval environment) |
+| R2 | Door flag: label and comment each PR as one-way or two-way; two-way PRs from the owner and Dependabot auto-merge on green CI, one-way PRs wait for a manual merge (since replaced: a clean local AI review gates auto-merge, sensitive files are merged by hand) | #40 | P1 | done (simplified: no approval environment) |
 | R3 | Branch protection, security scanning, project board | #41 | P1 | done |
 | R4 | Release automation and the v0.1.0 tag | #42 | P1 | open |
 | R5 | Project site on GitHub Pages | #43 | P2 | open |
@@ -117,6 +117,7 @@ Platform epic (#12).
 | R8 | Claude GitHub Action (`@claude`) | #46 | P2 | open |
 | R9 | Environment stamp: dev, staging and prod databases cannot be mixed | #47 | P1 | open |
 | R10 | Public repository setup and first import | #49 | P2 | done |
+| R11 | Move the AI review to CI with a personal API key (retire the local hook); blocked on the key | #74 | P3 | open |
 
 ## A0. Scrub the repo, then `git init` (P0, S) — DONE
 

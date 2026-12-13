@@ -209,3 +209,8 @@ def test_a_missing_patch_on_a_schema_or_license_file_is_treated_as_sensitive():
 @pytest.mark.parametrize("path", ["web/pyproject.toml", "tools/requirements-dev.txt", "x/uv.lock"])
 def test_nested_dependency_files_are_sensitive(path):
     assert door([f(path)], verdict="pass")["auto_merge"] is False
+
+
+@pytest.mark.parametrize("path", ["svc/Dockerfile", "svc/docker-compose.yml", "sub/LICENSE", "sub/.gitignore", "sub/.privacy-allow"])
+def test_nested_copies_of_protected_files_are_sensitive(path):
+    assert door([f(path)], verdict="pass")["auto_merge"] is False

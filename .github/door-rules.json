@@ -22,7 +22,13 @@
     ".claude/**",
     "*/CLAUDE.md",
     "*/AGENTS.md",
-    "*/.claude/*"
+    "*/.claude/*",
+    "*/Dockerfile*",
+    "*/docker-compose*",
+    "*/LICENSE",
+    "*/SECURITY.md",
+    "*/.privacy-allow",
+    "*/.gitignore"
   ],
   "one_way_patches": [
     {

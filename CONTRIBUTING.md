@@ -24,14 +24,15 @@ uv run ruff check .
 
 ## How PRs get merged
 1. Branch from `main`, open a PR with a Conventional Commit title (it becomes the squash commit and drives the changelog).
-2. The required checks must pass: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report.
-3. Squash-merge it. There is no separate approval step; `main` is protected only by those checks, and a PR is required.
+2. A bot labels the PR and comments whether it is a **two-way door** (easy to undo) or a **one-way door** (hard to undo: schema/migrations, CI and privacy-guard changes, license, Docker/deploy files, breaking changes, major dependency bumps, deleting tests, very large code PRs) and why. This is information only; it never blocks anything. Rules: `.github/door-rules.json`.
+3. PRs from the owner and Dependabot **auto-merge (squash) as soon as the required checks are green**: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report. Add the label `needs-human-approval` (or run `gh pr merge --disable-auto`) to hold one back.
+4. Anyone else's PR, and the release PR, are merged by the maintainer by hand.
 
 ## Releases
 Versions follow [SemVer](https://semver.org). `feat:` bumps the minor version (while below 1.0), `fix:` the patch, and a `!` or `BREAKING CHANGE` marks a breaking change.
 After each merge to `main`, the **Release** workflow ([release-please](https://github.com/googleapis/release-please)) keeps one release PR open
 (`chore(main): release X.Y.Z`) with the version bump and `CHANGELOG.md` built from the merged PR titles.
-Merging it creates the `vX.Y.Z` tag and the GitHub Release. Releases are always merged by the maintainer, never automatically.
+Merging it creates the `vX.Y.Z` tag and the GitHub Release. The release PR is always merged by the maintainer by hand, never automatically.
 The workflow needs the repository setting **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.
 Because it opens the release PR with the default token, GitHub does not start CI on it by itself; closing and reopening the PR starts the checks.
 

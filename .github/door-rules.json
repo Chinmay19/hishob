@@ -1,0 +1,29 @@
+{
+  "_doc": "Which PRs are one-way doors (hard to undo: need a human approval) versus two-way doors (auto-merge once CI is green). Read from the main branch by the Door gate workflow, so a PR cannot change its own classification. Exceptions: Dependabot bumps of GitHub Actions versions (only `uses:` lines, same action, never door.yml) are two-way; docs and markdown do not count toward the size limits.",
+  "one_way_paths": [
+    ".github/**",
+    ".githooks/**",
+    "scripts/check_privacy.py",
+    ".privacy-allow",
+    ".gitignore",
+    "LICENSE",
+    "SECURITY.md",
+    "Dockerfile*",
+    "docker-compose*",
+    ".devcontainer/**",
+    "deploy/**",
+    "hishob/migrations/**"
+  ],
+  "one_way_patches": [
+    {"path": "hishob/store.py", "regex": "SCHEMA_VERSION|CREATE TABLE|ALTER TABLE|DROP (TABLE|INDEX|COLUMN)", "why": "database schema change"},
+    {"path": "pyproject.toml", "regex": "^[+-]\\s*(license|license-files)\\s*=", "why": "license change"}
+  ],
+  "size_exempt_paths": ["docs/**", "*.md"],
+  "dependabot_action_bumps": {"author": "dependabot[bot]", "title_regex": "^ci(\\(deps\\))?: Bump ", "paths": [".github/workflows/*.yml"], "except": [".github/workflows/door.yml"], "line_regex": "^[+-]\\s*(-\\s+)?uses:"},
+  "one_way_titles": ["^chore(\\([^)]*\\))?: release\\b.*\\d+\\.\\d+\\.\\d+"],
+  "max_files": 40,
+  "max_changed_lines": 1500,
+  "removing_tests_is_one_way": true,
+  "trusted_authors": ["Chinmay19", "dependabot[bot]"],
+  "escalation_label": "needs-human-approval"
+}

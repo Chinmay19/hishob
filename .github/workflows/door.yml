@@ -1,0 +1,119 @@
+name: PR type
+
+# Informational: labels every PR as a TWO-WAY door (easy to undo) or a ONE-WAY door (hard to undo), comments why, and turns on
+# auto-merge for the owner's and Dependabot's PRs. It never blocks a merge; the required checks are in ci.yml.
+# Add the label `needs-human-approval` to a PR to keep auto-merge off ("hold"). Rules: .github/door-rules.json, logic: scripts/classify_door.py.
+#
+# SECURITY: this uses pull_request_target, so it runs the version of this file (and of the rules) that is on the base branch.
+# It never checks out or executes code from the PR; it only reads the file list through the API. Untrusted values (title,
+# author) are passed through env vars, never interpolated into shell code.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+concurrency:
+  group: door-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    name: PR type (informational)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      door: ${{ steps.c.outputs.door }}
+      auto_merge: ${{ steps.c.outputs.auto_merge }}
+      title_ok: ${{ steps.c.outputs.title_ok }}
+      reasons: ${{ steps.c.outputs.reasons }}
+    steps:
+      - uses: actions/checkout@v7        # for pull_request_target this is the base branch: trusted code and rules
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          gh api --paginate --slurp "repos/$REPO/pulls/$PR/files" > "$RUNNER_TEMP/files.json"
+          args=(--files "$RUNNER_TEMP/files.json" --title "$TITLE" --labels "$LABELS" --author "$AUTHOR")
+          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+          python3 scripts/classify_door.py "${args[@]}" >> "$GITHUB_OUTPUT"
+      - name: Label the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DOOR: ${{ steps.c.outputs.door }}
+        run: |
+          gh label create "door:one-way" --repo "$REPO" --color B60205 --description "Hard to reverse (information only)" --force
+          gh label create "door:two-way" --repo "$REPO" --color 0E8A16 --description "Easy to reverse (information only)" --force
+          if [ "$DOOR" = "one-way" ]; then add="door:one-way"; remove="door:two-way"; else add="door:two-way"; remove="door:one-way"; fi
+          gh pr edit "$PR" --repo "$REPO" --add-label "$add"
+          gh pr edit "$PR" --repo "$REPO" --remove-label "$remove" || true
+      - name: Comment the PR type
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DOOR: ${{ steps.c.outputs.door }}
+          AUTO: ${{ steps.c.outputs.auto_merge }}
+          REASONS: ${{ steps.c.outputs.reasons }}
+        run: |
+          marker="<!-- door-gate -->"
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n1)
+          if [ "$DOOR" = "one-way" ]; then
+            kind="**PR type: one-way door** (hard to undo)"; why="Why: $REASONS"
+          else
+            kind="**PR type: two-way door** (easy to undo)"; why="Nothing here is hard to reverse."
+          fi
+          if [ "$AUTO" = "true" ]; then
+            merge="Auto-merge is on: it merges when the required checks pass. To stop it, add the label \`needs-human-approval\` or run \`gh pr merge --disable-auto\`."
+          else
+            merge="Auto-merge is off for this PR: merge it yourself when the required checks pass."
+          fi
+          body=$(printf '%s\n%s\n\n%s\n\n%s' "$marker" "$kind" "$why" "$merge")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+      - name: Summary
+        env:
+          DOOR: ${{ steps.c.outputs.door }}
+          REASONS: ${{ steps.c.outputs.reasons }}
+        run: |
+          {
+            echo "### Door: **$DOOR**"
+            echo
+            echo "Reasons: $REASONS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  automerge:
+    name: Auto-merge (owner and Dependabot PRs)
+    needs: classify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enable or disable auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTO: ${{ needs.classify.outputs.auto_merge }}
+        run: |
+          if [ "$AUTO" = "true" ]; then
+            gh pr merge "$PR" --repo "$REPO" --auto --squash        # merges only after every required check is green
+          else
+            gh pr merge "$PR" --repo "$REPO" --disable-auto || true
+          fi

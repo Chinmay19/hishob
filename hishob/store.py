@@ -24,46 +24,12 @@ from decimal import Decimal
 from pathlib import Path
 
 from .accounts import AccountRegistry, account_key, normalize
+from .migrate import latest_version, migrate
 from .models import Transaction
 from .parsers import FileInfo, LoadResult
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = latest_version()      # number of the newest file in hishob/migrations/
 
-SCHEMA = """
-CREATE TABLE imports(
-    id          INTEGER PRIMARY KEY,
-    filename    TEXT NOT NULL,
-    sha256      TEXT NOT NULL UNIQUE,
-    source      TEXT NOT NULL,
-    rows        INTEGER NOT NULL,          -- rows in the file
-    new_rows    INTEGER NOT NULL,          -- rows that were new when it was first imported
-    date_from   TEXT,
-    date_to     TEXT,
-    imported_at TEXT NOT NULL
-);
-CREATE TABLE transactions(
-    id                INTEGER PRIMARY KEY,
-    import_id         INTEGER NOT NULL REFERENCES imports(id),
-    account           TEXT NOT NULL,       -- alias from .env (derived, refreshable)
-    source            TEXT NOT NULL,
-    date              TEXT NOT NULL,       -- ISO yyyy-mm-dd
-    amount_cents      INTEGER NOT NULL,    -- negative = money out
-    counterparty_name TEXT NOT NULL,
-    counterparty_hash TEXT NOT NULL,       -- HMAC of the counterparty account number, '' if none
-    counterparty_own  TEXT NOT NULL,       -- alias if the counterparty is one of your own accounts (derived, refreshable)
-    description       TEXT NOT NULL,
-    txn_type          TEXT NOT NULL,
-    ref               TEXT NOT NULL,
-    fingerprint       TEXT NOT NULL,
-    seq               INTEGER NOT NULL,
-    UNIQUE(fingerprint, seq)
-);
-CREATE INDEX idx_transactions_date ON transactions(date);
-CREATE TABLE accounts(
-    alias TEXT PRIMARY KEY,
-    bank  TEXT NOT NULL                     -- abn | bunq | amex; no account numbers
-);
-"""
 
 
 def to_cents(amount: Decimal) -> int:
@@ -114,14 +80,11 @@ class Store:
         self.conn = sqlite3.connect(self.path)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
-        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > SCHEMA_VERSION:
+        try:
+            migrate(self.conn)                 # creates a new database or upgrades an older one; refuses a newer one
+        except Exception:
             self.conn.close()
-            raise RuntimeError(f"{self.path} was written by a newer hishob (schema {version}); update the app.")
-        if version == 0:
-            self.conn.executescript(SCHEMA)
-            self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            self.conn.commit()
+            raise
 
     def close(self) -> None:
         self.conn.close()

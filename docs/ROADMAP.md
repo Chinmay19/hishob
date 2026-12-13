@@ -194,6 +194,7 @@ annotations(txn_id, one_off INTEGER, event TEXT, note TEXT)      -- B3
 **SQL layout (decision 9):** A2 adds the second table, so this is where real migrations start.
 - Move the schema out of `store.py` into `hishob/finance/migrations/0001_init.sql` and add `0002_labels.sql`; a small runner (about 10 lines) applies files in order and records the version in `PRAGMA user_version`. Released migrations are never edited, only followed by a new one.
 - Tests: (1) a fresh database equals a golden schema snapshot, (2) a database created at version N-1 with rows in it upgrades to latest without losing data.
+- **A2.1 DONE:** `hishob/migrate.py` (runner) and `hishob/migrations/0001_init.sql`; the folder moves under `hishob/finance/` when the modules are split. Each migration runs in one transaction with its version bump, a newer database is refused, and `tests/golden/schema_latest.sql` pins the schema.
 - Door gate: switch the schema rule from a regex on `store.py` to the path rule `hishob/finance/migrations/**` (already listed as one-way).
 
 ## A3. Synthetic data generator (P0, S-M) — DONE

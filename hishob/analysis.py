@@ -111,8 +111,13 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=()) -> A
     if not txs:
         raise ValueError("No transactions to analyse.")
     start, end = min(t.date for t in txs), max(t.date for t in txs)
+    first_seen: dict[str, date] = {}
+    for t in txs:
+        first_seen[t.source_file] = min(t.date, first_seen.get(t.source_file, t.date))
+    # chronological (statement files read Jan, Feb, ... not alphabetically); files without rows last
+    ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=len(txs),
-                 files=list(files), unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped))
+                 files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped))
 
     spend = [t for t in txs if t.kind == SPENDING]
     income = [t for t in txs if t.kind == INCOME]

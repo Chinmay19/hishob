@@ -1,7 +1,7 @@
 """Synthetic bank exports for tests, demos and screenshots. Nothing here is real data.
 
 Persona: "Alex Example", Dutch resident, calendar year 2025. The generator writes the same three
-formats as the real banks (ABN AMRO / bunq / Amex), plus:
+formats as the real banks (ABN AMRO, bunq and Amex layouts; every name in the data is made up), plus:
 
   demo.env     account mapping for the fake account numbers
   truth.json   what the *generator* intended (kind + category of every row), so tests can check
@@ -30,27 +30,27 @@ from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER
 D = Decimal
 OWNER = "Alex Example"
 YEAR = 2025
+CARD = "TRAVEL_CARD"       # display name of the credit card (CARD_ALIAS in demo.env)
 
 # alias -> IBAN (obviously fake: check digits 00). ABN accounts are exported as plain numbers.
 ACCOUNTS = {
-    "ABN_SALARY": "NL00ABNA0100000011",
-    "ABN_CURRENT": "NL00ABNA0200000022",
-    "BUNQ_MAIN": "NL00BUNQ2000000031",
-    "BUNQ_FUN": "NL00BUNQ2000000032",
-    "BUNQ_INVESTMENT": "NL00BUNQ2000000033",
-    "BUNQ_SAVINGS": "NL00BUNQ2000000034",      # round-up pot: listed in .env, no export file
-    "BUNQ_OTHER": "NL00BUNQ2000000035",        # exists, no transactions (header-only file)
+    "SALARY": "NL00EXMP0100000011",
+    "CURRENT": "NL00EXMP0200000022",
+    "EVERYDAY": "NL00EXMP2000000031",
+    "FUN_MONEY": "NL00EXMP2000000032",
+    "INVESTING": "NL00EXMP2000000033",
+    "SAVINGS_POT": "NL00EXMP2000000034",      # round-up pot: listed in .env, no export file
+    "SPARE": "NL00EXMP2000000035",        # exists, no transactions (header-only file)
 }
-FILE_ACCOUNTS = {"ABN_SALARY", "ABN_CURRENT", "BUNQ_MAIN", "BUNQ_FUN", "BUNQ_INVESTMENT", "BUNQ_OTHER", "AMEX"}
-ABN_NUMBER = {"ABN_SALARY": "100000011", "ABN_CURRENT": "200000022"}
-OPENING = {"ABN_SALARY": D("9000.00"), "ABN_CURRENT": D("1200.00")}
+FILE_ACCOUNTS = {"SALARY", "CURRENT", "EVERYDAY", "FUN_MONEY", "INVESTING", "SPARE", CARD}
+ABN_NUMBER = {"SALARY": "100000011", "CURRENT": "200000022"}
+OPENING = {"SALARY": D("9000.00"), "CURRENT": D("1200.00")}
 
 MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MONTHS_NL = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"]
-AMEX_ABBR = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sept", "oct", "nov", "dec"]
 
 
-def ext_iban(name: str, bank: str = "RABO") -> str:
+def ext_iban(name: str, bank: str = "EXMB") -> str:
     return f"NL00{bank}{zlib.crc32(name.encode()) % 10**10:010d}"
 
 
@@ -58,7 +58,7 @@ def ext_iban(name: str, bank: str = "RABO") -> str:
 class Tx:
     day: date
     amount: D                    # signed from the account's point of view
-    account: str                 # alias, or "AMEX"
+    account: str                 # alias, or CARD
     kind: str
     category: str
     name: str = ""
@@ -103,7 +103,7 @@ class Builder:
         ru = amount.to_integral_value(rounding=ROUND_CEILING) - amount
         if round_up and ru > 0:
             self.add(day=day, amount=-ru, account=acct, kind=TRANSFER, category="Internal transfer",
-                     name=OWNER, cp_iban=ACCOUNTS["BUNQ_SAVINGS"])
+                     name=OWNER, cp_iban=ACCOUNTS["SAVINGS_POT"])
 
 
 # ------------------------------------------------------------------ the year
@@ -117,59 +117,59 @@ def build(seed: int = 42) -> list[Tx]:
         y = YEAR
         # --- income and moves between my own accounts
         pay = b.workday(date(y, m, 25))
-        b.add(day=pay, amount=D("4215.60"), account="ABN_SALARY", kind=INCOME, category="Salary",
-              name="Northwind Consulting B.V.", cp_iban=ext_iban("northwind", "INGB"), desc=f"Salary {MONTHS_EN[m-1]} {y}")
-        b.transfer(pay + timedelta(days=1), D("3800.00"), "ABN_SALARY", "ABN_CURRENT")
-        b.transfer(pay + timedelta(days=2), D("3000.00"), "ABN_CURRENT", "BUNQ_MAIN")
-        b.transfer(date(y, m, 2), D("200.00"), "BUNQ_MAIN", "BUNQ_FUN")
+        b.add(day=pay, amount=D("4215.60"), account="SALARY", kind=INCOME, category="Salary",
+              name="Northwind Consulting B.V.", cp_iban=ext_iban("northwind", "EXMC"), desc=f"Salary {MONTHS_EN[m-1]} {y}")
+        b.transfer(pay + timedelta(days=1), D("3800.00"), "SALARY", "CURRENT")
+        b.transfer(pay + timedelta(days=2), D("3000.00"), "CURRENT", "EVERYDAY")
+        b.transfer(date(y, m, 2), D("200.00"), "EVERYDAY", "FUN_MONEY")
 
         # --- fixed costs
-        b.add(day=date(y, m, 1), amount=-D("1350.00"), account="BUNQ_MAIN", kind=SPENDING, category="Housing",
+        b.add(day=date(y, m, 1), amount=-D("1350.00"), account="EVERYDAY", kind=SPENDING, category="Housing",
               name="Harbor Residential B.V.", cp_iban=ext_iban("harbor"), desc=f"Huur {MONTHS_NL[m-1]} {y} Keizersgracht 12")
-        b.add(day=date(y, m, 1), amount=-D("142.30"), account="BUNQ_MAIN", kind=SPENDING, category="Insurance",
+        b.add(day=date(y, m, 1), amount=-D("142.30"), account="EVERYDAY", kind=SPENDING, category="Insurance",
               name="Vitalis Zorgverzekeraar", cp_iban=ext_iban("vitalis"), desc=f"Zorgverzekering {MONTHS_NL[m-1]} {y} polis 4455667")
-        b.add(day=date(y, m, 5), amount=-D("96.00"), account="ABN_CURRENT", kind=SPENDING, category="Utilities",
+        b.add(day=date(y, m, 5), amount=-D("96.00"), account="CURRENT", kind=SPENDING, category="Utilities",
               name="Eneco Retail B.V.", cp_iban=ext_iban("eneco"), desc=f"Termijnbedrag {MONTHS_NL[m-1]}",
               ttype="SEPA Incasso algemeen doorlopend")
-        b.add(day=date(y, m, 8), amount=-D("29.00"), account="ABN_CURRENT", kind=SPENDING, category="Utilities",
+        b.add(day=date(y, m, 8), amount=-D("29.00"), account="CURRENT", kind=SPENDING, category="Utilities",
               name="Odido Netherlands B.V.", cp_iban=ext_iban("odido"), desc=f"Factuur {MONTHS_NL[m-1]}",
               ttype="SEPA Incasso algemeen doorlopend")
-        b.add(day=date(y, m, 3), amount=-D("200.00"), account="ABN_CURRENT", kind=SPENDING, category="Family transfers",
+        b.add(day=date(y, m, 3), amount=-D("200.00"), account="CURRENT", kind=SPENDING, category="Family transfers",
               name="Jamie Example", cp_iban=ext_iban("jamie"), desc="Shared groceries")
-        b.card(date(y, m, 12), "BUNQ_MAIN", "Basic-Fit Amsterdam", D("34.99"), "Health & personal care")
+        b.card(date(y, m, 12), "EVERYDAY", "Basic-Fit Amsterdam", D("34.99"), "Health & personal care")
 
-        # --- investing: BUNQ_MAIN -> BUNQ_INVESTMENT -> broker
+        # --- investing: EVERYDAY -> INVESTING -> broker
         inv_day = date(y, m, rng.randint(2, 6))
         amt = D("250.00") if m == 1 else D("300.00")
-        b.transfer(inv_day, amt, "BUNQ_MAIN", "BUNQ_INVESTMENT")
-        b.add(day=inv_day + timedelta(days=1), amount=-amt, account="BUNQ_INVESTMENT", kind=INVESTMENT, category="Investments",
-              name="Trading 212 Markets Limited", cp_iban=ext_iban("t212", "TRIO"), desc="Payment reference - 7070707")
+        b.transfer(inv_day, amt, "EVERYDAY", "INVESTING")
+        b.add(day=inv_day + timedelta(days=1), amount=-amt, account="INVESTING", kind=INVESTMENT, category="Investments",
+              name="Trading 212 Markets Limited", cp_iban=ext_iban("t212", "EXMD"), desc="Payment reference - 7070707")
 
         # --- everyday card spending (bunq)
         for _ in range(rng.randint(6, 9)):
-            b.card(b.day_in(y, m), "BUNQ_MAIN", rng.choice(groceries), b.money(12, 85), "Groceries")
+            b.card(b.day_in(y, m), "EVERYDAY", rng.choice(groceries), b.money(12, 85), "Groceries")
         for _ in range(rng.randint(2, 3)):
-            b.card(b.day_in(y, m), "BUNQ_MAIN", "NS Reizigers", b.money(8, 26), "Transport")
-        b.card(b.day_in(y, m), "BUNQ_MAIN", "GVB Amsterdam", b.money(3, 12), "Transport")
+            b.card(b.day_in(y, m), "EVERYDAY", "NS Reizigers", b.money(8, 26), "Transport")
+        b.card(b.day_in(y, m), "EVERYDAY", "GVB Amsterdam", b.money(3, 12), "Transport")
         if rng.random() < 0.6:
-            b.card(b.day_in(y, m), "BUNQ_MAIN", rng.choice(["Etos Amsterdam", "Apotheek Centrum", "Kruidvat 8841"]), b.money(6, 28), "Health & personal care")
+            b.card(b.day_in(y, m), "EVERYDAY", rng.choice(["Etos Amsterdam", "Apotheek Centrum", "Kruidvat 8841"]), b.money(6, 28), "Health & personal care")
         for _ in range(rng.randint(3, 5)):
-            b.card(b.day_in(y, m), "BUNQ_FUN", rng.choice(dining), b.money(18, 75), "Dining out")
+            b.card(b.day_in(y, m), "FUN_MONEY", rng.choice(dining), b.money(18, 75), "Dining out")
         for _ in range(rng.randint(2, 3)):
-            b.card(b.day_in(y, m), "BUNQ_FUN", "Starbucks Centraal", b.money(3, 8), "Dining out")
+            b.card(b.day_in(y, m), "FUN_MONEY", "Starbucks Centraal", b.money(3, 8), "Dining out")
         if rng.random() < 0.5:
-            b.card(b.day_in(y, m), "BUNQ_FUN", rng.choice(["Pathe Amsterdam", "Kinepolis Utrecht", "Theater Aan de Rijn"]), b.money(11, 36), "Entertainment")
+            b.card(b.day_in(y, m), "FUN_MONEY", rng.choice(["Pathe Amsterdam", "Kinepolis Utrecht", "Theater Aan de Rijn"]), b.money(11, 36), "Entertainment")
 
     # identical rows on the same day (must NOT be collapsed by any de-duplication)
     for _ in range(2):
-        b.card(date(YEAR, 3, 15), "BUNQ_MAIN", "Albert Heijn 1342 Amsterdam", D("7.00"), "Groceries")
+        b.card(date(YEAR, 3, 15), "EVERYDAY", "Albert Heijn 1342 Amsterdam", D("7.00"), "Groceries")
 
     # --- one-offs and special events
-    b.add(day=date(YEAR, 4, 15), amount=D("412.00"), account="ABN_CURRENT", kind=INCOME, category="Benefits & tax refunds",
+    b.add(day=date(YEAR, 4, 15), amount=D("412.00"), account="CURRENT", kind=INCOME, category="Benefits & tax refunds",
           name="Belastingdienst", cp_iban=ext_iban("bd"), desc="Teruggaaf inkomstenbelasting 2024")
-    b.add(day=date(YEAR, 6, 12), amount=D("1000.00"), account="ABN_CURRENT", kind=INCOME, category="Gifts received",
+    b.add(day=date(YEAR, 6, 12), amount=D("1000.00"), account="CURRENT", kind=INCOME, category="Gifts received",
           name="Pat Example", cp_iban=ext_iban("pat"), desc="Birthday gift")
-    b.add(day=date(YEAR, 10, 9), amount=D("156.50"), account="ABN_CURRENT", kind=SPENDING, category="Shared costs (Tikkie)",
+    b.add(day=date(YEAR, 10, 9), amount=D("156.50"), account="CURRENT", kind=SPENDING, category="Shared costs (Tikkie)",
           name="Sam Jansen", cp_iban=ext_iban("sam"), desc="Lisbon trip settle up")
 
     # --- Amex statements (28th -> 27th). Statement 0 only exists to produce January's repayment.
@@ -181,7 +181,7 @@ def build(seed: int = 42) -> list[Tx]:
         rows: list[Tx] = []
 
         def amex(day: date, name: str, amount: D, category: str, city: str = "", kind: str = SPENDING) -> None:
-            rows.append(Tx(day=day, amount=-D(amount).quantize(D("0.01")), account="AMEX", kind=kind, category=category, name=name, city=city))
+            rows.append(Tx(day=day, amount=-D(amount).quantize(D("0.01")), account=CARD, kind=kind, category=category, name=name, city=city))
 
         def in_period(dom: int) -> date:
             for off in range((end - start).days + 1):
@@ -212,7 +212,7 @@ def build(seed: int = 42) -> list[Tx]:
         if k == 3:
             amex(date(YEAR, 3, 8), "COOLBLUE", D("1349.00"), "Shopping", "ROTTERDAM")           # one-off: laptop
         if k == 6:
-            rows.append(Tx(day=date(YEAR, 6, 5), amount=D("24.99"), account="AMEX", kind=SPENDING, category="Shopping",
+            rows.append(Tx(day=date(YEAR, 6, 5), amount=D("24.99"), account=CARD, kind=SPENDING, category="Shopping",
                            name="AMZN MKTP NL*RF1A2B3C4", city="AMAZON.NL"))                    # refund
         if k == 9:                                                                               # Lisbon trip, 12-19 Sep
             amex(date(YEAR, 9, 1), "BOOKING.COM B.V.", D("712.00"), "Travel", "AMSTERDAM")
@@ -239,10 +239,10 @@ def build(seed: int = 42) -> list[Tx]:
             b.txs.extend(rows)
         if k >= 1:                              # repayment of the previous statement on the 2nd of this period's end month
             pay_day = date(end.year, end.month, 2)
-            b.txs.append(Tx(day=pay_day, amount=stm_total[k - 1], account="AMEX", kind=CARD_PAYMENT,
+            b.txs.append(Tx(day=pay_day, amount=stm_total[k - 1], account=CARD, kind=CARD_PAYMENT,
                             category="Credit card payment", name="HARTELIJK BEDANKT VOOR UW BETALING"))
-            b.add(day=pay_day, amount=-stm_total[k - 1], account="BUNQ_MAIN", kind=CARD_PAYMENT, category="Credit card payment",
-                  name="American Express Europe S.A.", cp_iban=ext_iban("amex"), desc="Amex betaling")
+            b.add(day=pay_day, amount=-stm_total[k - 1], account="EVERYDAY", kind=CARD_PAYMENT, category="Credit card payment",
+                  name="Example Card Services B.V.", cp_iban=ext_iban("card"), desc="Card payment")
     return b.txs
 
 
@@ -274,7 +274,7 @@ def write_abn(txs: list[Tx], path: Path) -> int:
     with path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, delimiter=";", lineterminator="\r\n")
         w.writerow(["accountNumber", "mutationcode", "transactiondate", "valuedate", "startsaldo", "endsaldo", "amount", "description"])
-        for acct in ("ABN_CURRENT", "ABN_SALARY"):
+        for acct in ("CURRENT", "SALARY"):
             bal = OPENING[acct]
             for t in sorted((t for t in txs if t.account == acct), key=lambda t: t.day):
                 end = bal + t.amount
@@ -321,6 +321,7 @@ def env_text() -> str:
     for alias, iban in ACCOUNTS.items():
         extra = f",{ABN_NUMBER[alias]}" if alias in ABN_NUMBER else ""
         lines.append(f"ACCOUNT_{alias}={iban}{extra}")
+    lines.append(f"CARD_ALIAS={CARD}")
     lines.append(f"OWNER_NAMES={OWNER},A. Example")
     return "\n".join(lines) + "\n"
 
@@ -330,25 +331,26 @@ def generate(out: Path, seed: int = 42, overlap: bool = False) -> dict:
     txs = build(seed)
     files: dict[str, int] = {}
 
-    files["ABN_both_1Jan_31Dec.csv"] = write_abn(txs, out / "ABN_both_1Jan_31Dec.csv")
-    for acct, name in (("BUNQ_MAIN", "bunq_main"), ("BUNQ_FUN", "bunq_fun"), ("BUNQ_INVESTMENT", "bunq_investment"), ("BUNQ_OTHER", "bunq_other")):
-        fn = f"{name}_1Jan_31Dec.csv"
+    files["salary_and_current_accounts.csv"] = write_abn(txs, out / "salary_and_current_accounts.csv")
+    for acct, name in (("EVERYDAY", "everyday_account"), ("FUN_MONEY", "fun_money_account"),
+                       ("INVESTING", "investing_account"), ("SPARE", "spare_account")):
+        fn = f"{name}.csv"
         files[fn] = write_bunq(txs, acct, out / fn)
 
-    amex = [t for t in txs if t.account == "AMEX"]
+    amex = [t for t in txs if t.account == CARD]
     for k in range(1, 13):
         end = date(YEAR, k, 27)
         start_m = end.replace(day=1) - timedelta(days=1)
         start = date(start_m.year, start_m.month, 28)
         stm = [t for t in amex if start <= t.day <= end]
-        fn = f"amex_{AMEX_ABBR[start.month - 1]}_28_{AMEX_ABBR[end.month - 1]}_27_activity.csv"
+        fn = f"card_statement_{calendar.month_name[end.month].lower()}.csv"       # named after the month the statement closes
         files[fn] = write_amex(stm, out / fn, extended=(k == 9))      # the Sept statement uses the extended export
 
     if overlap:   # last two months of ABN again, for the de-duplication tests (sub-folder: not read by default)
         sub = out / "overlap"
         sub.mkdir(exist_ok=True)
-        late = [t for t in txs if t.account.startswith("ABN") and t.day >= date(YEAR, 11, 1)]
-        write_abn(late, sub / "ABN_both_1Nov_31Dec.csv")
+        late = [t for t in txs if t.account in ABN_NUMBER and t.day >= date(YEAR, 11, 1)]
+        write_abn(late, sub / "salary_and_current_accounts_late.csv")
 
     (out / "demo.env").write_text(env_text())
 
@@ -363,7 +365,7 @@ def generate(out: Path, seed: int = 42, overlap: bool = False) -> dict:
     for t in txs:
         if t.kind == INCOME:
             by_cat_income[t.category] = by_cat_income.get(t.category, D(0)) + t.amount
-    card = [t for t in txs if t.kind == CARD_PAYMENT and t.account == "AMEX"]
+    card = [t for t in txs if t.kind == CARD_PAYMENT and t.account == CARD]
     truth = {
         "seed": seed,
         "date_from": min(t.day for t in txs).isoformat(),

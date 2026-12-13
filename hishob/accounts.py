@@ -31,7 +31,8 @@ def account_key(raw: str) -> str:
 
 
 class AccountRegistry:
-    def __init__(self, mapping: dict[str, list[str]]):
+    def __init__(self, mapping: dict[str, list[str]], card_alias: str = "AMEX"):
+        self.card_alias = card_alias       # name shown for the credit-card export (it carries no account number)
         self._exact: dict[str, str] = {}
         self._digits_to_alias: dict[str, str] = {}   # registered as a plain number
         self._iban_to_alias: dict[str, str] = {}     # registered as an IBAN, keyed by its numeric tail

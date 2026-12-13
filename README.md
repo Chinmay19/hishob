@@ -25,6 +25,7 @@ ACCOUNT_BUNQ_SAVINGS=NL..BUNQ..........     # round-up / savings pot: list it ev
 OWNER_NAMES=First Last,F. Last
 ```
 
+The credit-card export carries no account number, so it is named by `CARD_ALIAS` (default `AMEX`).
 An ABN account can be given as IBAN and/or the old numeric number (`ACCOUNT_ABN_CURRENT=NL..ABNA..,0123456789`).
 The report only ever shows the last 4 characters of an account number.
 

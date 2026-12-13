@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def load_settings(env_path: Path) -> Settings:
         )
     values = parse_env_file(env_path)
     for k, v in os.environ.items():  # real env vars win (handy for Docker later)
-        if k.startswith("ACCOUNT_") or k == "OWNER_NAMES":
+        if k.startswith("ACCOUNT_") or k in ("OWNER_NAMES", "CARD_ALIAS"):
             values[k] = v
 
     mapping: dict[str, list[str]] = {}
@@ -45,4 +46,5 @@ def load_settings(env_path: Path) -> Settings:
             alias = key[len("ACCOUNT_"):]
             mapping[alias] = [p.strip() for p in val.split(",") if p.strip()]
     owners = [n.strip() for n in values.get("OWNER_NAMES", "").split(",") if n.strip()]
-    return Settings(registry=AccountRegistry(mapping), owner_names=owners)
+    card = re.sub(r"\W+", "_", values.get("CARD_ALIAS", "").strip()).strip("_").upper() or "AMEX"
+    return Settings(registry=AccountRegistry(mapping, card_alias=card), owner_names=owners)

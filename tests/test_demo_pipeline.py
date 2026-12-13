@@ -40,7 +40,7 @@ def test_category_table_adds_up_to_total_spending(demo):
 def test_internal_moves_and_card_repayments_never_count(demo):
     txs = demo.loaded.transactions
     assert all(t.kind == TRANSFER for t in txs if t.counterparty_own)
-    assert all(t.kind == CARD_PAYMENT for t in txs if "AMERICAN EXPRESS" in t.counterparty_name.upper() or "BEDANKT" in t.description.upper())
+    assert all(t.kind == CARD_PAYMENT for t in txs if "EXAMPLE CARD SERVICES" in t.counterparty_name.upper() or "BEDANKT" in t.description.upper())
     assert demo.analysis.income == sum(t.amount for t in txs if t.kind == INCOME)
 
 
@@ -96,7 +96,7 @@ def test_console_output_never_contains_transaction_content(demo, tmp_path, capsy
 
 
 def test_overlap_export_is_ignored_by_default(demo):
-    assert (demo.dir / "overlap" / "ABN_both_1Nov_31Dec.csv").is_file()
+    assert (demo.dir / "overlap" / "salary_and_current_accounts_late.csv").is_file()
     assert all("overlap" not in f.name for f in demo.loaded.files)
 
 
@@ -105,3 +105,12 @@ def test_largest_expenses_skip_recurring_payments(demo):
     steady = {r.merchant for r in a.recurring}
     assert a.largest and not any(t.merchant in steady for t in a.largest)
     assert a.largest[0].merchant == "Coolblue" and a.largest[0].amount == D("-1349.00")
+
+
+def test_files_are_listed_chronologically_and_named_generically(demo):
+    names = [f.name for f in demo.analysis.files]
+    cards = [n for n in names if n.startswith("card_statement_")]
+    assert cards == [f"card_statement_{m}.csv" for m in
+                     ("january february march april may june july august september october november december").split()]
+    assert names[-1] == "spare_account.csv"                      # the header-only file has no rows, so it goes last
+    assert not any(c.isdigit() for n in names for c in n)        # no dates or numbers in the demo file names

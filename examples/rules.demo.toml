@@ -8,3 +8,9 @@ merchant = "Partner"
 match = ["SAM JANSEN"]
 category = "Shared costs (Tikkie)"
 merchant = "Sam (trip settle-up)"
+
+[[rule]]
+match = ["EXAMPLE CARD SERVICES"]
+category = "Credit card payment"
+merchant = "Card repayment"
+kind = "card_payment"

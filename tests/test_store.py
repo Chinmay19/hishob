@@ -68,7 +68,7 @@ def test_overlapping_export_adds_nothing_in_either_order(demo, tmp_path):
     reg = demo.settings.registry
     overlap_dir = tmp_path / "ov"
     overlap_dir.mkdir()
-    shutil.copy(demo.dir / "overlap" / "ABN_both_1Nov_31Dec.csv", overlap_dir)
+    shutil.copy(demo.dir / "overlap" / "salary_and_current_accounts_late.csv", overlap_dir)
     n = demo.truth["n_transactions"]
 
     with Store(tmp_path / "a.db") as s:                       # main files first, then the overlap

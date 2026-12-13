@@ -169,8 +169,9 @@ def _parse_amex(path: Path, text: str, reg: AccountRegistry, out: LoadResult) ->
         out.transactions.append(Transaction(
             date=datetime.strptime(row["Datum"].strip(), "%m/%d/%Y").date(),
             amount=-parse_amount(row["Bedrag"]),     # Amex: charge is positive -> flip to "money out"
-            account="AMEX",
+            account=reg.card_alias,
             source=AMEX,
+            account_number="AMEX",        # stable identity for de-duplication, independent of the display name
             # Amex pads the merchant to a fixed width, then the city: keep just the merchant part.
             counterparty_name=_clean(re.split(r"\s{2,}", (row.get("Omschrijving") or "").strip())[0]),
             description=_clean(row.get("Omschrijving", "")),

@@ -1,0 +1,10 @@
+# Personal rules for the synthetic persona (what a user would keep in rules.local.toml).
+[[rule]]
+match = ["JAMIE EXAMPLE"]
+category = "Family transfers"
+merchant = "Partner"
+
+[[rule]]
+match = ["SAM JANSEN"]
+category = "Shared costs (Tikkie)"
+merchant = "Sam (trip settle-up)"

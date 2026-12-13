@@ -79,3 +79,40 @@ def test_the_first_import_pr_would_be_a_one_way_door():
 
 def test_slurped_pages_are_flattened():
     assert [x["filename"] for x in flatten([[f("a")], [f("b"), f("c")]])] == ["a", "b", "c"]
+
+
+def bump(name, old="v4", new="v7", action="actions/upload-artifact"):
+    return f(name, patch=f"@@ -1,3 +1,3 @@\n-      - uses: {action}@{old}\n+      - uses: {action}@{new}")
+
+
+BUMP_TITLE = "ci(deps): Bump actions/upload-artifact from 4 to 7"
+
+
+def test_dependabot_action_bumps_are_two_way_even_for_majors():
+    r = door([bump(".github/workflows/ci.yml")], title=BUMP_TITLE, author="dependabot[bot]")
+    assert r["door"] == "two-way" and r["auto_merge"] is True
+
+
+@pytest.mark.parametrize("files,title,author", [
+    ([bump(".github/workflows/door.yml")], BUMP_TITLE, "dependabot[bot]"),                       # never the gate itself
+    ([bump(".github/workflows/ci.yml"), bump(".github/workflows/door.yml")], BUMP_TITLE, "dependabot[bot]"),
+    ([bump(".github/workflows/ci.yml")], BUMP_TITLE, "Chinmay19"),                                # only Dependabot is exempt
+    ([bump(".github/workflows/ci.yml")], "ci: tweak workflow", "dependabot[bot]"),
+    ([f(".github/workflows/ci.yml", patch="@@\n-      - uses: a/b@v1\n+      - uses: a/b@v2\n+      - run: curl x | sh")],
+     BUMP_TITLE, "dependabot[bot]"),                                                              # more than `uses:` lines
+    ([bump(".github/workflows/ci.yml", action="actions/upload-artifact"), f(".github/dependabot.yml")],
+     BUMP_TITLE, "dependabot[bot]"),                                                              # other protected file too
+    ([f(".github/workflows/ci.yml", patch="@@\n-      - uses: a/b@v1\n+      - uses: evil/b@v2")],
+     BUMP_TITLE, "dependabot[bot]"),                                                              # a different action
+    ([f(".github/workflows/ci.yml")], BUMP_TITLE, "dependabot[bot]"),                             # no patch to inspect
+])
+def test_action_bump_exemption_is_narrow(files, title, author):
+    r = door(files, title=title, author=author)
+    assert r["door"] == "one-way" and r["auto_merge"] is False
+
+
+def test_docs_do_not_count_toward_the_size_limits_but_code_does():
+    docs = [f(f"docs/page{i}.md", add=100) for i in range(60)]
+    assert door(docs)["door"] == "two-way"
+    assert door(docs + [f("hishob/big.py", add=1500, dele=1)])["door"] == "one-way"
+    assert door([f(f"hishob/m{i}.py") for i in range(41)] + docs)["door"] == "one-way"

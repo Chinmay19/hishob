@@ -58,6 +58,29 @@ jobs:
           if [ "$DOOR" = "one-way" ]; then add="door:one-way"; remove="door:two-way"; else add="door:two-way"; remove="door:one-way"; fi
           gh pr edit "$PR" --repo "$REPO" --add-label "$add"
           gh pr edit "$PR" --repo "$REPO" --remove-label "$remove" || true
+      - name: Comment with the approval link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DOOR: ${{ steps.c.outputs.door }}
+          REASONS: ${{ steps.c.outputs.reasons }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker="<!-- door-gate -->"
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n1)
+          if [ "$DOOR" = "one-way" ]; then
+            body=$(printf '%s\n**Door gate: one-way door.** A human has to approve before this can merge.\n\nWhy: %s\n\nTo approve: open [this workflow run](%s), click **Review deployments**, tick **one-way-door**, then **Approve and deploy**. (A PR review approval does not count.)' "$marker" "$REASONS" "$RUN_URL")
+          elif [ -n "$id" ]; then
+            body=$(printf '%s\n**Door gate: two-way door.** No approval needed; it merges once the required checks are green.' "$marker")
+          else
+            exit 0
+          fi
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
       - name: Summary
         env:
           DOOR: ${{ steps.c.outputs.door }}

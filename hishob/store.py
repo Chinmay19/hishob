@@ -1,0 +1,220 @@
+"""SQLite store for raw transactions, imported idempotently.
+
+Design rules
+  * Money is stored as integer cents (no float drift in SQL sums).
+  * Raw rows are immutable once inserted. Only two *derived* columns may be refreshed on re-import
+    (`account` alias and `counterparty_own`), because they depend on your .env, which can be fixed later.
+  * Full account numbers are never stored. The counterparty account is kept as an HMAC (secret key in
+    `<db folder>/.secret`), so rules can later say "same counterparty" without the number being on disk.
+  * Importing is idempotent: every row gets a `fingerprint` (account, date, cents, normalised description) and a
+    `seq` (n-th identical row in its file). `UNIQUE(fingerprint, seq)` means overlapping exports and repeated
+    imports add nothing, while genuine identical rows on the same day (two 0.01 round-ups) are all kept.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+
+from .accounts import AccountRegistry, account_key, normalize
+from .models import Transaction
+from .parsers import FileInfo, LoadResult
+
+SCHEMA_VERSION = 1
+
+SCHEMA = """
+CREATE TABLE imports(
+    id          INTEGER PRIMARY KEY,
+    filename    TEXT NOT NULL,
+    sha256      TEXT NOT NULL UNIQUE,
+    source      TEXT NOT NULL,
+    rows        INTEGER NOT NULL,          -- rows in the file
+    new_rows    INTEGER NOT NULL,          -- rows that were new when it was first imported
+    date_from   TEXT,
+    date_to     TEXT,
+    imported_at TEXT NOT NULL
+);
+CREATE TABLE transactions(
+    id                INTEGER PRIMARY KEY,
+    import_id         INTEGER NOT NULL REFERENCES imports(id),
+    account           TEXT NOT NULL,       -- alias from .env (derived, refreshable)
+    source            TEXT NOT NULL,
+    date              TEXT NOT NULL,       -- ISO yyyy-mm-dd
+    amount_cents      INTEGER NOT NULL,    -- negative = money out
+    counterparty_name TEXT NOT NULL,
+    counterparty_hash TEXT NOT NULL,       -- HMAC of the counterparty account number, '' if none
+    counterparty_own  TEXT NOT NULL,       -- alias if the counterparty is one of your own accounts (derived, refreshable)
+    description       TEXT NOT NULL,
+    txn_type          TEXT NOT NULL,
+    ref               TEXT NOT NULL,
+    fingerprint       TEXT NOT NULL,
+    seq               INTEGER NOT NULL,
+    UNIQUE(fingerprint, seq)
+);
+CREATE INDEX idx_transactions_date ON transactions(date);
+CREATE TABLE accounts(
+    alias TEXT PRIMARY KEY,
+    bank  TEXT NOT NULL                     -- abn | bunq | amex; no account numbers
+);
+"""
+
+
+def to_cents(amount: Decimal) -> int:
+    cents = Decimal(amount) * 100
+    if cents != cents.to_integral_value():
+        raise ValueError(f"amount {amount} has sub-cent precision")
+    return int(cents)
+
+
+def from_cents(cents: int) -> Decimal:
+    return Decimal(cents).scaleb(-2)
+
+
+def _norm_desc(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
+def _load_secret(path: Path) -> bytes:
+    if path.exists():
+        return bytes.fromhex(path.read_text().strip())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_bytes(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(key.hex())
+    return key
+
+
+@dataclass
+class FileImport:
+    name: str
+    source: str
+    rows: int                 # rows in the file
+    new: int                  # rows added to the database
+    relinked: int             # existing rows whose account alias / own-account link changed (e.g. after fixing .env)
+    seen_before: bool         # this exact file was imported earlier
+
+    @property
+    def duplicates(self) -> int:
+        return self.rows - self.new
+
+
+class Store:
+    def __init__(self, path: Path | str, secret: bytes | None = None):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._secret = secret if secret is not None else _load_secret(self.path.with_name(".secret"))
+        self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            self.conn.close()
+            raise RuntimeError(f"{self.path} was written by a newer hishob (schema {version}); update the app.")
+        if version == 0:
+            self.conn.executescript(SCHEMA)
+            self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self.conn.commit()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    # ------------------------------------------------------------ hashing
+    def _hmac(self, text: str) -> str:
+        return hmac.new(self._secret, text.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    # ------------------------------------------------------------- import
+    def import_file(self, name: str, sha256: str, source: str, txs: list[Transaction],
+                    registry: AccountRegistry) -> FileImport:
+        """Add one file's rows. Safe to call repeatedly and with overlapping files."""
+        new = relinked = 0
+        with self.conn:                                    # one transaction: all rows or none
+            row = self.conn.execute("SELECT id FROM imports WHERE sha256 = ?", (sha256,)).fetchone()
+            seen = row is not None
+            if seen:
+                import_id = row["id"]
+            else:
+                dates = [t.date.isoformat() for t in txs]
+                import_id = self.conn.execute(
+                    "INSERT INTO imports(filename, sha256, source, rows, new_rows, date_from, date_to, imported_at) "
+                    "VALUES (?,?,?,?,?,?,?,?)",
+                    (name, sha256, source, len(txs), 0, min(dates, default=None), max(dates, default=None),
+                     datetime.now(timezone.utc).isoformat(timespec="seconds"))).lastrowid
+
+            occurrence: dict[str, int] = {}
+            for t in txs:
+                cents = to_cents(t.amount)
+                acct_hash = self._hmac(account_key(t.account_number or t.account))
+                fingerprint = hashlib.sha256(
+                    f"{acct_hash}|{t.date.isoformat()}|{cents}|{_norm_desc(t.description)}".encode()).hexdigest()
+                seq = occurrence.get(fingerprint, 0)
+                occurrence[fingerprint] = seq + 1
+
+                own = registry.resolve(t.counterparty_account) or ""
+                cp = normalize(t.counterparty_account)
+                cur = self.conn.execute(
+                    "INSERT INTO transactions(import_id, account, source, date, amount_cents, counterparty_name, "
+                    "counterparty_hash, counterparty_own, description, txn_type, ref, fingerprint, seq) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(fingerprint, seq) DO NOTHING",
+                    (import_id, t.account, t.source, t.date.isoformat(), cents, t.counterparty_name,
+                     self._hmac(cp) if cp else "", own, t.description, t.txn_type, t.ref, fingerprint, seq))
+                if cur.rowcount:
+                    new += 1
+                    self.conn.execute("INSERT OR IGNORE INTO accounts(alias, bank) VALUES (?,?)", (t.account, t.source))
+                else:                                      # already stored: refresh only the .env-derived columns
+                    upd = self.conn.execute(
+                        "UPDATE transactions SET account = ?, counterparty_own = ? "
+                        "WHERE fingerprint = ? AND seq = ? AND (account <> ? OR counterparty_own <> ?)",
+                        (t.account, own, fingerprint, seq, t.account, own))
+                    if upd.rowcount:
+                        relinked += 1
+                        self.conn.execute("INSERT OR IGNORE INTO accounts(alias, bank) VALUES (?,?)", (t.account, t.source))
+            if not seen:
+                self.conn.execute("UPDATE imports SET new_rows = ? WHERE id = ?", (new, import_id))
+            self.conn.execute("DELETE FROM accounts WHERE alias NOT IN (SELECT DISTINCT account FROM transactions)")
+        return FileImport(name, source, len(txs), new, relinked, seen)
+
+    def import_loaded(self, loaded: LoadResult, registry: AccountRegistry) -> list[FileImport]:
+        by_file: dict[str, list[Transaction]] = {}
+        for t in loaded.transactions:
+            by_file.setdefault(t.source_file, []).append(t)
+        return [self.import_file(f.name, f.sha256, f.source, by_file.get(f.name, []), registry) for f in loaded.files]
+
+    # --------------------------------------------------------------- read
+    def load_transactions(self, date_from: date | None = None, date_to: date | None = None) -> list[Transaction]:
+        sql = ("SELECT t.*, i.filename FROM transactions t JOIN imports i ON i.id = t.import_id "
+               "WHERE (? IS NULL OR t.date >= ?) AND (? IS NULL OR t.date <= ?) ORDER BY t.date, t.id")
+        lo = date_from.isoformat() if date_from else None
+        hi = date_to.isoformat() if date_to else None
+        return [Transaction(
+            date=date.fromisoformat(r["date"]), amount=from_cents(r["amount_cents"]), account=r["account"],
+            source=r["source"], counterparty_name=r["counterparty_name"], counterparty_account="",
+            description=r["description"], txn_type=r["txn_type"], source_file=r["filename"], ref=r["ref"],
+            counterparty_own=r["counterparty_own"],
+        ) for r in self.conn.execute(sql, (lo, lo, hi, hi))]
+
+    def files(self) -> list[FileInfo]:
+        return [FileInfo(r["filename"], r["source"], r["rows"], r["sha256"])
+                for r in self.conn.execute("SELECT * FROM imports ORDER BY filename")]
+
+    def unmapped_accounts(self) -> set[str]:
+        """Masked (last 4) tails of accounts that were not found in the env file."""
+        return {"…" + r["alias"].split("_", 1)[1] for r in
+                self.conn.execute("SELECT alias FROM accounts WHERE alias LIKE 'UNMAPPED\\_%' ESCAPE '\\'")}
+
+    def summary(self) -> tuple[int, str | None, str | None]:
+        r = self.conn.execute("SELECT COUNT(*), MIN(date), MAX(date) FROM transactions").fetchone()
+        return r[0], r[1], r[2]

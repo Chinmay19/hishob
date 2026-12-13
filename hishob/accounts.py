@@ -1,0 +1,68 @@
+"""Resolve raw account numbers found in the files to the aliases defined in .env."""
+from __future__ import annotations
+
+import re
+
+_IBAN_TAIL = re.compile(r"(\d{6,})$")
+
+
+def normalize(raw: str) -> str:
+    return re.sub(r"\s+", "", raw or "").upper()
+
+
+def mask(raw: str) -> str:
+    """Never print a full account number anywhere: keep only the last 4 characters."""
+    n = normalize(raw)
+    return f"…{n[-4:]}" if n else ""
+
+
+def _numeric_key(n: str) -> str:
+    """Digits-only key so an ABN numeric account number matches its IBAN."""
+    if n.isdigit():
+        return n.lstrip("0")
+    m = _IBAN_TAIL.search(n)
+    return m.group(1).lstrip("0") if m else ""
+
+
+def account_key(raw: str) -> str:
+    """Stable identity of an account across exports: the numeric tail (so a plain ABN number and its IBAN agree), else the text."""
+    n = normalize(raw)
+    return _numeric_key(n) or n
+
+
+class AccountRegistry:
+    def __init__(self, mapping: dict[str, list[str]]):
+        self._exact: dict[str, str] = {}
+        self._digits_to_alias: dict[str, str] = {}   # registered as a plain number
+        self._iban_to_alias: dict[str, str] = {}     # registered as an IBAN, keyed by its numeric tail
+        self.aliases = list(mapping)
+        for alias, values in mapping.items():
+            for v in values:
+                n = normalize(v)
+                if not n:
+                    continue
+                self._exact[n] = alias
+                key = _numeric_key(n)
+                if len(key) >= 6:
+                    target = self._digits_to_alias if n.isdigit() else self._iban_to_alias
+                    target.setdefault(key, alias)
+
+    def __bool__(self) -> bool:
+        return bool(self._exact)
+
+    def resolve(self, raw: str) -> str | None:
+        n = normalize(raw)
+        if not n:
+            return None
+        if n in self._exact:
+            return self._exact[n]
+        # Fallback only bridges "plain account number" <-> IBAN (ABN exports can use
+        # either). Two different IBANs are never fuzzy-matched.
+        key = _numeric_key(n)
+        if len(key) < 6:
+            return None
+        return (self._iban_to_alias if n.isdigit() else self._digits_to_alias).get(key)
+
+
+def pretty(alias: str) -> str:
+    return alias.replace("_", " ").title().replace("Abn", "ABN").replace("Amex", "Amex")

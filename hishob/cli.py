@@ -1,0 +1,161 @@
+"""Command line entry point.
+
+  python -m hishob --input DIR --env FILE [--out report.pdf]      one-shot: CSVs -> PDF (no database)
+  python -m hishob import --input DIR --env FILE [--db FILE]      add exports to the SQLite store (safe to repeat)
+  python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from everything in the store
+  python -m hishob demo-data --out DIR                            synthetic exports
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+from .analysis import analyse
+from .classify import Classifier, load_rules
+from .config import load_settings
+from .parsers import load_directory
+from .report_pdf import build_pdf
+from .store import Store
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DB = ROOT / "data" / "hishob.db"
+
+
+def _date(s: str) -> date:
+    return datetime.strptime(s, "%Y-%m-%d").date()
+
+
+def _load_env(path: Path):
+    try:
+        settings = load_settings(path)
+    except FileNotFoundError as e:
+        print(e, file=sys.stderr)
+        return None
+    if not settings.registry:
+        print(f"Warning: no ACCOUNT_* entries in {path}; transfers between your own accounts cannot be recognised.", file=sys.stderr)
+    return settings
+
+
+def _rules(extra: list[Path]):
+    rule_files = list(extra)
+    local = ROOT / "rules.local.toml"
+    if local.is_file() and local not in rule_files:
+        rule_files.append(local)
+    return load_rules(rule_files + [ROOT / "rules.toml"])   # personal rules first so they win
+
+
+def _make_report(txs, files, unrecognised, unmapped, settings, rules, out: Path | None) -> int:
+    Classifier(rules, settings.registry, settings.owner_names).classify_all(txs)
+    analysis = analyse(txs, files, unrecognised, unmapped)
+    out = out or ROOT / "reports" / f"spending-report-{date.today():%Y-%m-%d}.pdf"
+    build_pdf(analysis, out)
+    # Console output is deliberately aggregate-only: file names and counts, never transaction content.
+    print(f"{len(txs)} transactions, {analysis.start} to {analysis.end}")
+    print(f"Report written to {out}")
+    return 0
+
+
+def _add_common(ap: argparse.ArgumentParser, with_input: bool) -> None:
+    if with_input:
+        ap.add_argument("--input", "-i", type=Path, required=True, help="folder with the exported CSV files (top level only)")
+    ap.add_argument("--env", "-e", type=Path, default=ROOT / ".env", help="env file with your ACCOUNT_* numbers (default: .env)")
+
+
+def _print_load(loaded) -> None:
+    for name in loaded.unrecognised:
+        print(f"  skipped {name}: unrecognised format")
+    if loaded.unmapped_accounts:
+        print("  warning: account numbers not in env file (last 4): " + ", ".join(sorted(loaded.unmapped_accounts)))
+
+
+def cmd_import(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="hishob import", description="Add exports to the local database. Re-running or overlapping exports never create duplicates.")
+    _add_common(ap, True)
+    ap.add_argument("--db", type=Path, default=DEFAULT_DB, help=f"database file (default: {DEFAULT_DB.relative_to(ROOT)})")
+    args = ap.parse_args(argv)
+    settings = _load_env(args.env)
+    if settings is None:
+        return 2
+    if not args.input.is_dir():
+        print(f"Input folder not found: {args.input}", file=sys.stderr)
+        return 2
+    loaded = load_directory(args.input, settings.registry)
+    with Store(args.db) as store:
+        results = store.import_loaded(loaded, settings.registry)
+        total, first, last = store.summary()
+        unmapped = store.unmapped_accounts()
+    for r in results:
+        note = "already imported, nothing new" if r.seen_before and not r.new else f"{r.new} new, {r.duplicates} already stored"
+        extra = f", {r.relinked} re-linked after .env change" if r.relinked else ""
+        print(f"  {r.name}: {r.source}, {r.rows} rows: {note}{extra}")
+    for name in loaded.unrecognised:
+        print(f"  skipped {name}: unrecognised format")
+    if unmapped:
+        print("  warning: account numbers not in env file (last 4): " + ", ".join(sorted(unmapped)))
+    print(f"Database now holds {total} transactions" + (f", {first} to {last}" if total else ""))
+    return 0 if results or loaded.unrecognised else 1
+
+
+def cmd_report(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="hishob report", description="Build the PDF from everything in the local database.")
+    _add_common(ap, False)
+    ap.add_argument("--db", type=Path, default=DEFAULT_DB)
+    ap.add_argument("--out", "-o", type=Path, default=None)
+    ap.add_argument("--rules", "-r", type=Path, action="append", default=[])
+    ap.add_argument("--from", dest="date_from", type=_date)
+    ap.add_argument("--to", dest="date_to", type=_date)
+    args = ap.parse_args(argv)
+    if not args.db.is_file():
+        print(f"No database at {args.db}. Run:  python -m hishob import --input <folder> --env <file>", file=sys.stderr)
+        return 2
+    settings = _load_env(args.env)
+    if settings is None:
+        return 2
+    with Store(args.db) as store:
+        txs = store.load_transactions(args.date_from, args.date_to)
+        files, unmapped = store.files(), store.unmapped_accounts()
+    if not txs:
+        print("No transactions in the database for that date range.", file=sys.stderr)
+        return 1
+    return _make_report(txs, files, [], unmapped, settings, _rules(args.rules), args.out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "demo-data":          # python -m hishob demo-data --out demo
+        from .demo_data import main as demo_main
+        return demo_main(argv[1:])
+    if argv and argv[0] == "import":
+        return cmd_import(argv[1:])
+    if argv and argv[0] == "report":
+        return cmd_report(argv[1:])
+
+    ap = argparse.ArgumentParser(prog="hishob", description="Local spending report from ABN AMRO / bunq / Amex exports.")
+    _add_common(ap, True)
+    ap.add_argument("--out", "-o", type=Path, default=None, help="PDF path (default: reports/spending-report-<today>.pdf)")
+    ap.add_argument("--rules", "-r", type=Path, action="append", default=[], help="extra rules TOML (checked before defaults); repeatable")
+    ap.add_argument("--from", dest="date_from", type=_date, help="only transactions on/after YYYY-MM-DD")
+    ap.add_argument("--to", dest="date_to", type=_date, help="only transactions on/before YYYY-MM-DD")
+    args = ap.parse_args(argv)
+
+    settings = _load_env(args.env)
+    if settings is None:
+        return 2
+    if not args.input.is_dir():
+        print(f"Input folder not found: {args.input}", file=sys.stderr)
+        return 2
+    loaded = load_directory(args.input, settings.registry)
+    if not loaded.transactions:
+        print("No transactions found. Check --input (only top-level *.csv files are read).", file=sys.stderr)
+        return 1
+    txs = [t for t in loaded.transactions
+           if (not args.date_from or t.date >= args.date_from) and (not args.date_to or t.date <= args.date_to)]
+    if not txs:
+        print("No transactions inside the requested date range.", file=sys.stderr)
+        return 1
+    for f in loaded.files:
+        print(f"  read {f.name}: {f.source}, {f.rows} rows")
+    _print_load(loaded)
+    return _make_report(txs, loaded.files, loaded.unrecognised, loaded.unmapped_accounts, settings, _rules(args.rules), args.out)

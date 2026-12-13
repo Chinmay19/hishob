@@ -132,4 +132,4 @@ def test_no_open_pr_or_gh_trouble_never_raises():
 def test_the_hook_asks_for_the_comment_and_passes_the_branch():
     from pathlib import Path
     hook = (Path(__file__).parent.parent / ".githooks" / "pre-push").read_text()
-    assert "--comment" in hook and '--branch "${local_ref#refs/heads/}"' in hook
+    assert "--comment" in hook and '--branch "${remote_ref#refs/heads/}"' in hook

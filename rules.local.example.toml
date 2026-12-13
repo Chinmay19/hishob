@@ -1,0 +1,22 @@
+# Personal rules. Copy to rules.local.toml (gitignored) and edit. Rules here are checked BEFORE
+# the defaults in rules.toml, so they can override them. Same fields as rules.toml.
+
+# A person you regularly send money to (matched on the name shown in the transfer).
+[[rule]]
+match = ["JAMIE EXAMPLE"]
+category = "Family transfers"
+merchant = "Family"
+
+# Money from relatives that should not count as salary.
+[[rule]]
+match = ["PAT EXAMPLE"]
+category = "Gifts received"
+merchant = "Family gift"
+kind = "income"
+direction = "in"
+
+# A local restaurant the default rules do not know.
+[[rule]]
+match = ["TRATTORIA ESEMPIO"]
+category = "Dining out"
+merchant = "Trattoria Esempio"

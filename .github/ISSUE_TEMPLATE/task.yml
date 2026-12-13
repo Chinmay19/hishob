@@ -1,0 +1,23 @@
+name: Task
+description: A concrete implementation step (child of a story)
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+      description: Use a checklist for sub-tasks.
+      placeholder: "- [ ] ..."
+    validations: { required: true }
+  - type: input
+    id: parent
+    attributes:
+      label: Parent story
+      placeholder: "#123"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: "I have NOT pasted real transactions, account numbers, names, merchants or balances (use synthetic data)."
+          required: true

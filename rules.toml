@@ -1,0 +1,242 @@
+# Default categorisation rules. FIRST matching rule wins, so keep specific rules above general ones.
+# Your own additions go in rules.local.toml (gitignored, loaded first so it wins); see
+# rules.local.example.toml.
+#
+# Fields (all matching is case-insensitive, against "counterparty name + description"):
+#   match     substrings
+#   words     whole words / phrases (so "HEMA" does not hit "SCHEMA")
+#   regex     regular expressions; "^" anchors to the start of the counterparty name
+#   category  report category
+#   merchant  (optional) tidy display name for the merchant
+#   kind      (optional) spending (default) | income | investment | card_payment | transfer
+#   direction (optional) "in" (money in only) | "out" (money out only); omitted = both
+#   sources   (optional) restrict to ["abn", "bunq", "amex"]
+#
+# kind = spending also applies to money coming IN: a refund simply nets off its category.
+
+# ------------------------------------------------------------ not spending
+[[rule]]
+match = ["BEDANKT VOOR UW BETALING"]
+category = "Credit card payment"
+kind = "card_payment"
+sources = ["amex"]
+
+[[rule]]
+match = ["AMERICAN EXPRESS"]
+words = ["AMEX"]
+category = "Credit card payment"
+kind = "card_payment"
+sources = ["abn", "bunq"]
+
+[[rule]]
+match = ["TRADING 212", "TRADING212", "DEGIRO", "BINCK", "INTERACTIVE BROKERS", "BITVAVO", "COINBASE", "BUX ZERO"]
+category = "Investments"
+kind = "investment"
+
+# ------------------------------------------------------------------ income
+[[rule]]
+words = ["SALARY", "SALARIS", "LOON"]
+category = "Salary"
+merchant = "Employer"
+kind = "income"
+direction = "in"
+
+[[rule]]
+words = ["GIFT", "CADEAU"]
+category = "Gifts received"
+kind = "income"
+direction = "in"
+
+[[rule]]
+match = ["TOESLAGEN"]
+words = ["BELASTINGDIENST"]
+category = "Benefits & tax refunds"
+kind = "income"
+direction = "in"
+
+[[rule]]
+words = ["RENTE", "INTEREST"]
+category = "Interest"
+kind = "income"
+direction = "in"
+
+# --------------------------------------------------- fees (before merchants)
+[[rule]]
+match = ["KAARTLIDMAATSCHAPSBIJDRAGE"]
+category = "Bank & card fees"
+merchant = "Amex membership fee"
+
+[[rule]]
+regex = ["^BUNQ BV"]
+category = "Bank & card fees"
+merchant = "bunq"
+
+[[rule]]
+words = ["COMMISSION", "CHARGES", "REKENINGAFSCHRIJVING", "BETAALPAKKET"]
+category = "Bank & card fees"
+merchant = "Bank charges"
+direction = "out"
+
+# ------------------------------------------------------------------ housing
+[[rule]]
+words = ["HUUR", "RENT"]
+regex = ["^(DE )?(VERHUUR|WONING)"]
+category = "Housing"
+merchant = "Rent"
+direction = "out"
+
+[[rule]]
+match = ["VATTENFALL", "ENECO", "GREENCHOICE", "VITENS", "WATERNET", "BUDGET ENERGIE", "FRANK ENERGIE", "OXXIO"]
+words = ["ESSENT", "ENGIE"]
+category = "Utilities"
+merchant = "Energy & water"
+
+[[rule]]
+match = ["ZIGGO", "ODIDO", "VODAFONE", "SIMYO", "LEBARA", "HOLLANDSNIEUWE", "T-MOBILE", "YOUFONE", "DELTA FIBER"]
+words = ["KPN", "TELE2"]
+category = "Utilities"
+merchant = "Telecom / internet"
+
+# ---------------------------------------------------------------- insurance
+[[rule]]
+match = ["ZORGVERZEKERING", "ZILVEREN KRUIS", "NATIONALE-NEDERLANDEN", "CENTRAAL BEHEER", "INTERPOLIS"]
+words = ["VGZ", "MENZIS", "ONVZ", "CZ"]
+category = "Insurance"
+merchant = "Health / other insurance"
+
+# ----------------------------------------------------------- food & grocery
+[[rule]]
+match = ["UBER EATS", "UBEREATS"]
+category = "Food delivery"
+merchant = "Uber Eats"
+
+[[rule]]
+match = ["THUISBEZORGD", "TAKEAWAY.COM", "DELIVEROO"]
+words = ["FLINK", "GORILLAS"]
+category = "Food delivery"
+
+[[rule]]
+match = ["ALBERT HEIJN", "JUMBO", "PICNIC", "EKOPLAZA", "HOOGVLIET", "SLIGRO"]
+regex = ["^(PLUS|DIRK|SPAR|COOP|VOMAR|DEEN|LIDL|ALDI|AMAI|MAKRO)\\b"]
+category = "Groceries"
+
+[[rule]]
+match = ["RESTAURANT", "BISTRO", "PIZZ", "SUSHI", "STARBUCKS", "MCDONALD", "BURGER KING", "DOMINO", "LUNCHROOM", "COFFEE", "BAGEL", "BAKERY", "KOFFIE"]
+words = ["RESTA", "CAFE", "CAFÉ", "KFC", "SUBWAY", "BAKKER"]
+category = "Dining out"
+
+# ---------------------------------------------------------------- transport
+[[rule]]
+regex = ["^(NS|GVB|RET|HTM)\\b", "^FLIX", "^NS INTERNATIONAAL"]
+match = ["OV-CHIPKAART", "OVPAY", "TRANSLINK", "EUROSTAR", "THALYS"]
+category = "Transport"
+merchant = "Trains & public transport"
+
+[[rule]]
+match = ["HERTZ"]
+category = "Transport"
+merchant = "Hertz"
+
+[[rule]]
+match = ["SIXT", "GREENWHEELS", "MYWHEELS", "TANGO", "Q-PARK", "PARKEER", "PARKING", "UBER *TRIP", "UBER TRIP"]
+regex = ["^(SHELL|BP|TOTAL|ESSO|Q8|AVIS|BOLT|ANWB)\\b"]
+category = "Transport"
+
+[[rule]]
+match = ["TRANSAVIA", "RYANAIR", "EASYJET", "LUFTHANSA", "ETIHAD", "EMIRATES", "AIR INDIA", "VUELING"]
+words = ["KLM", "WIZZ"]
+category = "Travel"
+merchant = "Airline"
+
+[[rule]]
+match = ["BOOKING.COM"]
+category = "Travel"
+merchant = "Booking.com"
+
+[[rule]]
+match = ["ETRAVELI"]
+category = "Travel"
+merchant = "eTraveli (flights)"
+
+[[rule]]
+match = ["AIRBNB", "HOSTEL", "EXPEDIA", "SKYSCANNER", "TRIP.COM"]
+words = ["HOTEL", "KAYAK"]
+category = "Travel"
+
+# ----------------------------------------------------------------- shopping
+[[rule]]
+match = ["AMZNPRIME", "AMAZON PRIME", "PRIME VIDEO"]
+category = "Subscriptions"
+merchant = "Amazon Prime"
+
+[[rule]]
+match = ["AMAZON"]
+words = ["AMZN"]
+category = "Shopping"
+merchant = "Amazon"
+
+[[rule]]
+match = ["BOL.COM"]
+category = "Shopping"
+merchant = "bol.com"
+
+[[rule]]
+match = ["UNIQLO"]
+category = "Shopping"
+merchant = "Uniqlo"
+
+[[rule]]
+match = ["ZALANDO", "MEDIAMARKT", "COOLBLUE", "DECATHLON", "WEHKAMP", "ABOUT YOU", "VINTED", "APPLE STORE", "PRIMARK", "INTERTOYS"]
+words = ["HEMA", "IKEA", "ACTION", "H&M", "ZARA", "BLOKKER", "XENOS", "NIKE"]
+category = "Shopping"
+
+# ----------------------------------------------------------- subscriptions
+[[rule]]
+match = ["ANTHROPIC", "CLAUDE.AI", "OPENAI", "CHATGPT", "GITHUB", "DROPBOX", "ICLOUD", "GOOGLE ONE", "ADOBE", "1PASSWORD"]
+words = ["NOTION", "MICROSOFT"]
+category = "Subscriptions"
+merchant = "Software / AI subscriptions"
+
+[[rule]]
+match = ["NETFLIX", "SPOTIFY", "DISNEY", "YOUTUBE", "VIDEOLAND", "APPLE.COM/BILL", "APPLE MUSIC", "PATREON", "AUDIBLE", "NPO PLUS"]
+words = ["HBO"]
+category = "Subscriptions"
+
+# ----------------------------------------------------------- entertainment
+[[rule]]
+match = ["TICKETMASTER"]
+category = "Entertainment"
+merchant = "Ticketmaster"
+
+[[rule]]
+match = ["PATHE", "PATHÉ", "KINEPOLIS", "BIOSCOOP", "CONCERT", "MUSEUM", "EVENTIM", "TICKETSWAP"]
+words = ["CINEMA", "THEATER", "THEATRE"]
+category = "Entertainment"
+
+# --------------------------------------------- health, education, government
+[[rule]]
+match = ["PEARLE", "APOTHEEK", "KRUIDVAT", "TANDARTS", "FYSIO", "HUISARTS", "ZIEKENHUIS", "SPECSAVERS", "HANS ANDERS", "BASIC-FIT", "BASIC FIT", "SPORTCITY"]
+words = ["ETOS"]
+category = "Health & personal care"
+
+[[rule]]
+match = ["UDEMY", "COURSERA", "UNIVERSITEIT", "TAALCURSUS"]
+words = ["DUO"]
+category = "Education"
+
+[[rule]]
+match = ["BELASTINGDIENST", "GEMEENTE", "CJIB"]
+words = ["RDW", "KVK", "IND"]
+category = "Government & taxes"
+
+[[rule]]
+match = ["TIKKIE", "BETAALVERZOEK"]
+category = "Shared costs (Tikkie)"
+
+# --------------------------------------------------------------------- cash
+[[rule]]
+regex = ["^GEA\\b"]
+words = ["GELDAUTOMAAT", "ATM"]
+category = "Cash"
+merchant = "Cash withdrawal"
+direction = "out"

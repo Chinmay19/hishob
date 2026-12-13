@@ -1,0 +1,35 @@
+name: Story
+description: A user-visible capability (child of an epic)
+labels: ["type:story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      placeholder: As a <user>, I want <capability>, so that <benefit>.
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes:
+      label: Acceptance criteria ("done when")
+      description: Observable, testable statements.
+      placeholder: "- [ ] ..."
+    validations: { required: true }
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: ["P0 - now", "P1 - next", "P2 - later", "P3 - maybe"]
+    validations: { required: true }
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: ["S (hours)", "M (1-2 days)", "L (about a week)", "XL (split it)"]
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: "I have NOT pasted real transactions, account numbers, names, merchants or balances (use synthetic data)."
+          required: true

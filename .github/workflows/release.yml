@@ -1,0 +1,28 @@
+name: Release
+
+# Keeps a release PR open that bumps the version and writes CHANGELOG.md from Conventional Commit titles on main.
+# Merging that PR (a one-way door: needs the human approval, see door-rules.json) creates the vX.Y.Z tag and the GitHub Release.
+# Config: release-please-config.json and .release-please-manifest.json.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

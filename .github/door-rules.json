@@ -20,6 +20,7 @@
   ],
   "size_exempt_paths": ["docs/**", "*.md"],
   "dependabot_action_bumps": {"author": "dependabot[bot]", "title_regex": "^ci(\\(deps\\))?: Bump ", "paths": [".github/workflows/*.yml"], "except": [".github/workflows/door.yml"], "line_regex": "^[+-]\\s*(-\\s+)?uses:"},
+  "one_way_titles": ["^chore(\\([^)]*\\))?: release v?\\d"],
   "max_files": 40,
   "max_changed_lines": 1500,
   "removing_tests_is_one_way": true,

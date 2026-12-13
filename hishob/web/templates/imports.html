@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Imports · hishob{% endblock %}
+{% block main %}
+<h1>Imports</h1>
+{% if not env_ok %}
+<p class="notice warn">No <code>.env</code> file found. Copy <code>.env.example</code> to <code>.env</code> and add your account numbers, then reload.</p>
+{% endif %}
+<section class="card">
+  <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose or drop CSV exports">
+    <strong>Drop your CSV exports here</strong>
+    <span>or click to choose files (ABN AMRO, bunq, Amex). Re-importing is safe: duplicates are skipped.</span>
+    <input id="picker" type="file" accept=".csv,text/csv" multiple hidden>
+  </div>
+  <ul id="results" class="results" aria-live="polite"></ul>
+</section>
+<section class="card">
+  <h2>In the database</h2>
+  {% if total %}
+  <p><strong>{{ "{:,}".format(total) }}</strong> transactions, {{ first }} to {{ last }}. <a href="/">See the dashboard</a>.</p>
+  <table>
+    <thead><tr><th>File</th><th>Source</th><th class="num">Rows</th></tr></thead>
+    <tbody>{% for f in files %}<tr><td>{{ f.name }}</td><td>{{ f.source }}</td><td class="num">{{ f.rows }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">Nothing imported yet.</p>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/imports.js"></script>{% endblock %}

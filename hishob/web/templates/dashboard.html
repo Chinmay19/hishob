@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · hishob{% endblock %}
+{% block main %}
+{% if not analysis %}
+<h1>Dashboard</h1>
+<section class="card empty"><h2>No transactions yet</h2><p>Import your bank exports to see your spending. <a class="btn" href="/imports">Go to Imports</a></p></section>
+{% else %}
+<h1>Dashboard <small>{{ analysis.start }} to {{ analysis.end }} · {{ "{:,}".format(analysis.n_transactions) }} transactions</small></h1>
+{% if unlabelled %}<p class="notice">{{ unlabelled }} transactions have no saved label yet (shown classified on the fly). Importing a file saves labels.</p>{% endif %}
+<section class="kpis">
+  <div class="kpi"><span>Income</span><strong>{{ analysis.income|eur }}</strong></div>
+  <div class="kpi"><span>Spending</span><strong>{{ analysis.spending|eur }}</strong></div>
+  <div class="kpi"><span>Invested</span><strong>{{ analysis.invested|eur }}</strong></div>
+  <div class="kpi"><span>Savings rate</span><strong>{% if analysis.savings_rate is not none %}{{ "%.0f"|format(analysis.savings_rate * 100) }}%{% else %}n/a{% endif %}</strong></div>
+</section>
+<section class="card">
+  <h2>Spending by category</h2>
+  <table class="bars">
+    {% for name, value in top %}
+    <tr>
+      <th scope="row">{{ name }}</th>
+      <td class="bar"><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect height="10" rx="2" width="{{ [(value / biggest * 100)|round(1), 0.5]|max }}"/></svg></td>
+      <td class="num">{{ value|eur }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+<section class="card">
+  <h2>By month</h2>
+  <table>
+    <thead><tr><th>Month</th><th class="num">Income</th><th class="num">Spending</th><th class="num">Net</th></tr></thead>
+    <tbody>{% for m in months|reverse %}
+      <tr><td>{{ m.month }}{% if m.partial %} <span class="muted">(partial)</span>{% endif %}</td>
+      <td class="num">{{ m.income|eur }}</td><td class="num">{{ m.spending|eur }}</td><td class="num {{ 'neg' if m.net < 0 }}">{{ m.net|eur }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,139 @@
+"""Web app: dashboard and import page. Everything runs on this machine; nothing is fetched from or sent to the internet.
+
+Security basics even though it is local: loopback-only Host/Origin check (DNS rebinding), a per-process CSRF token on every POST,
+a strict Content-Security-Policy, no caching, upload size limit. Console/log output never contains transaction content.
+"""
+from __future__ import annotations
+
+import hmac
+import secrets
+import tempfile
+from collections.abc import Callable
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from ..accounts import AccountRegistry
+from ..analysis import analyse
+from ..classify import Classifier
+from ..config import Settings, load_settings
+from ..parsers import load_directory
+from ..reclassify import labelled_transactions, reclassify
+from ..store import Store
+
+HERE = Path(__file__).parent
+LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
+MAX_UPLOAD = 20 * 1024 * 1024                      # bytes per file; a year of bank exports is well under 1 MB
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+       "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+
+
+def _host_ok(value: str) -> bool:
+    return urlsplit("//" + value).hostname in {h.strip("[]") for h in LOOPBACK} if value else False
+
+
+def eur(x: Decimal | int | float) -> str:
+    x = Decimal(x)
+    return f"{'-' if x < 0 else ''}€{abs(x):,.0f}"
+
+
+def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None = None) -> FastAPI:
+    """`rules` returns the classifier rules (default: the project's rules.toml plus your rules.local.toml)."""
+    if rules is None:
+        from ..cli import _rules
+        rules = lambda: _rules([])                       # noqa: E731
+
+    app = FastAPI(title="hishob", docs_url=None, redoc_url=None, openapi_url=None)
+    templates = Jinja2Templates(directory=str(HERE / "templates"))
+    templates.env.filters["eur"] = eur
+    token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
+
+    def settings() -> Settings | None:
+        try:
+            return load_settings(env_path)
+        except FileNotFoundError:
+            return None
+
+    def classifier(s: Settings | None) -> Classifier:
+        reg = s.registry if s else AccountRegistry({})
+        return Classifier(rules(), reg, s.owner_names if s else [])
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        if not _host_ok(request.headers.get("host", "")):
+            return PlainTextResponse("Bad host", status_code=400)
+        origin = request.headers.get("origin")
+        if origin and not _host_ok(urlsplit(origin).netloc):
+            return PlainTextResponse("Bad origin", status_code=403)
+        if request.method not in ("GET", "HEAD") and not hmac.compare_digest(request.headers.get("x-csrf-token", ""), token):
+            return PlainTextResponse("Missing or wrong CSRF token", status_code=403)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def page(request: Request, name: str, **ctx):
+        return templates.TemplateResponse(request, name, {"csrf": token, **ctx})
+
+    @app.get("/")
+    def dashboard(request: Request):
+        s = settings()
+        with Store(db_path) as store:
+            txs, unlabelled = labelled_transactions(store, classifier(s))
+            files = store.files()
+        if not txs:
+            return page(request, "dashboard.html", analysis=None, unlabelled=0)
+        a = analyse(txs, files)
+        top = a.spend_by_category[:12]
+        biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
+        return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest,
+                    months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
+
+    @app.get("/imports")
+    def imports(request: Request):
+        with Store(db_path) as store:
+            total, first, last = store.summary()
+            files = store.files()
+        return page(request, "imports.html", total=total, first=first, last=last, files=files, env_ok=settings() is not None)
+
+    @app.post("/imports/upload")
+    async def upload(request: Request):
+        """One CSV per request (raw body, name in X-Filename): the page sends the dropped files one after another."""
+        name = Path(unquote(request.headers.get("x-filename", ""))).name
+        if not name.lower().endswith(".csv") or name.startswith("."):
+            raise HTTPException(400, "Only .csv files are accepted.")
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > MAX_UPLOAD:
+            raise HTTPException(413, "File too large.")
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_UPLOAD:
+                raise HTTPException(413, "File too large.")
+            chunks.append(chunk)
+        s = settings()
+        if s is None:
+            raise HTTPException(409, "No .env file with your ACCOUNT_* numbers was found; copy .env.example to .env first.")
+        with tempfile.TemporaryDirectory(prefix="hishob-upload-") as tmp:
+            (Path(tmp) / name).write_bytes(b"".join(chunks))
+            loaded = load_directory(Path(tmp), s.registry)
+        with Store(db_path) as store:
+            results = store.import_loaded(loaded, s.registry)
+            reclassify(store, classifier(s))                     # new rows get labels; manual (locked) labels stay
+        return JSONResponse({
+            "name": name,
+            "unrecognised": bool(loaded.unrecognised),
+            "unmapped_accounts": sorted(loaded.unmapped_accounts),
+            "files": [{"source": r.source, "rows": r.rows, "new": r.new, "duplicates": r.duplicates,
+                       "relinked": r.relinked, "seen_before": r.seen_before} for r in results],
+        })
+
+    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+    return app

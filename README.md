@@ -1,0 +1,118 @@
+# hishob
+
+[![CI](https://github.com/Chinmay19/hishob/actions/workflows/ci.yml/badge.svg)](https://github.com/Chinmay19/hishob/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Reads your ABN AMRO, bunq and Amex CSV exports and builds a PDF report on your spending habits.
+**Everything runs locally.** No network calls, nothing is uploaded, nothing is logged except file names and counts.
+
+## One-time setup
+
+```bash
+uv sync                      # installs reportlab + matplotlib (Python 3.11+)
+cp .env.example .env         # then put YOUR account numbers in .env
+cp rules.local.example.toml rules.local.toml   # optional: personal categorisation rules
+```
+
+`.env` maps your account numbers to friendly names. Every account listed there counts as *yours*, so a transfer
+between two of them is treated as an internal move (not spending, not income):
+
+```
+ACCOUNT_ABN_SALARY=NL..ABNA..........
+ACCOUNT_ABN_CURRENT=NL..ABNA..........
+ACCOUNT_BUNQ_MAIN=NL..BUNQ..........
+ACCOUNT_BUNQ_SAVINGS=NL..BUNQ..........     # round-up / savings pot: list it even without an export file
+OWNER_NAMES=First Last,F. Last
+```
+
+An ABN account can be given as IBAN and/or the old numeric number (`ACCOUNT_ABN_CURRENT=NL..ABNA..,0123456789`).
+The report only ever shows the last 4 characters of an account number.
+
+## Try it with synthetic data (no bank files needed)
+
+```bash
+./run_demo.sh          # writes demo/ (fake exports in all three formats) and reports/demo-report.pdf
+```
+
+`docs/sample-report.pdf` is the result. The demo persona, accounts and merchants are invented; the generator
+(`hishob/demo_data.py`) also writes `truth.json`, the answer key the tests compare the pipeline against.
+`python -m hishob demo-data --out demo --seed 7 --overlap` makes other variants.
+
+## Run on your real files (manually, monthly)
+
+1. Export the files from the banks and drop them in a folder, e.g. `csvfiles/` (top-level `*.csv` only; sub-folders such as `samples/` are ignored).
+2. Run:
+
+```bash
+uv run python -m hishob --input csvfiles --env .env
+# -> reports/spending-report-<today>.pdf
+```
+
+Options: `--out file.pdf`, `--from 2026-06-01 --to 2026-11-30`, `--rules extra.toml` (repeatable).
+The format of each file is detected from its header row, so file names do not matter.
+
+| Source | Expected export |
+|---|---|
+| ABN AMRO | one CSV with both accounts (`accountNumber;mutationcode;transactiondate;...`) |
+| bunq | one CSV per account (`"Date","Interest Date","Amount","Account","Counterparty",...`) |
+| Amex | monthly activity CSV (`Datum,Omschrijving,Bedrag,...`), either the short or the extended export |
+
+## How the numbers are built
+
+- **Spending** = money out to the outside world, net of refunds. **Income** = salary, gifts, interest, other money in.
+- **Excluded**: transfers between your own accounts (including bunq round-ups), and credit-card repayments
+  (the individual card purchases are already counted as spending, so counting the repayment would double it).
+- **Invested** (e.g. Trading 212) is reported separately, not as spending.
+- The first/last month are **partial** if the data does not reach the month boundary; they are shaded and left out of monthly averages.
+- Recurring payments = same merchant in at least half the months with a steady monthly total.
+
+## Improving categories
+
+Every transaction is matched against `rules.toml` (defaults) after `rules.local.toml` (yours, checked first). First match wins.
+The last page of the report lists the biggest **Uncategorised** merchants: add a rule for them:
+
+```toml
+[[rule]]
+match = ["SOME SHOP"]          # substring; also: words = [...] (whole word), regex = [...]
+category = "Shopping"
+merchant = "Some Shop"         # optional tidy name
+# kind = "income"|"investment"|"spending" (default) ; direction = "in"|"out" ; sources = ["amex"]
+```
+
+## Privacy
+
+- `.env`, `csvfiles/`, `demo/`, `reports/`, `rules.local.toml`, databases and PDFs are gitignored (the only PDF allowed is the synthetic `docs/sample-report.pdf`).
+- Console output never prints transaction content (there is a test for it). Tests use only synthetic data.
+- **Commit guard:** `git config core.hooksPath .githooks` (already set by `git init` here) runs `scripts/check_privacy.py` before every commit.
+  It blocks bank exports, env files, PDFs, IBAN-like numbers with real check digits, and any term in your local, gitignored `.privacy-denylist`
+  (one name/merchant per line). Run it by hand any time: `python3 scripts/check_privacy.py --all`.
+- Personal merchants and people belong in `rules.local.toml`, never in `rules.toml`.
+- Heads-up: a generated PDF contains merchant names and amounts, so treat your real reports as sensitive.
+
+### Keep a history in a local database (recommended)
+
+```bash
+uv run python -m hishob import --input csvfiles --env .env     # add exports; safe to repeat, overlaps never duplicate
+uv run python -m hishob report --env .env                      # PDF from everything in the database
+```
+
+The database lives in `data/hishob.db` (gitignored; override with `--db`). Money is stored as integer cents, full account numbers are never written
+(counterparties are kept as keyed hashes, key in `data/.secret`), and re-importing the same or overlapping exports adds nothing.
+If you fix your `.env` after a first import, just import again: existing rows are re-linked, not duplicated.
+
+## Tests
+
+```bash
+uv run pytest          # synthetic data only; also runs tests/private/ if you have it locally
+```
+
+## Roadmap
+
+The full backlog, scoping and architecture (a unified finance / group trips / pantry suite) are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Done so far: CSV parsing for three banks, classification, PDF report, synthetic demo data, SQLite store with de-duplication.
+Next: a labels layer so category fixes re-run the analysis instantly, then the local web app.
+
+## Contributing and license
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) (workflow, conventional commits, and the one rule: synthetic data only) and [`SECURITY.md`](SECURITY.md).
+Released under the [MIT License](LICENSE).

@@ -16,6 +16,7 @@
     </nav>
     <span class="local">runs on this computer only</span>
   </header>
+  {% if demo %}<div class="demo-banner">Demo mode: this is synthetic sample data in a temporary database. Nothing here is yours, and it disappears when you stop the app. To use your own data, restart without <code>--demo</code>.</div>{% endif %}
   <main>{% block main %}{% endblock %}</main>
   {% block scripts %}{% endblock %}
 </body>

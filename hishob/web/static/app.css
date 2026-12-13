@@ -29,3 +29,5 @@ thead th { color:var(--muted); font-weight:500; font-size:.85rem; } .num { text-
 .notice { background:color-mix(in srgb, var(--accent) 8%, var(--card)); border:1px solid var(--line); border-radius:8px; padding:.6rem .9rem; }
 .notice.warn { border-left:4px solid var(--warn); }
 .empty { text-align:center; padding:2.5rem 1rem; } .btn { display:inline-block; margin-left:.5rem; padding:.4rem .9rem; border-radius:8px; background:var(--accent); color:#fff; text-decoration:none; }
+.demo-banner { background:#fff3cd; color:#5c4400; padding:.5rem 1.5rem; border-bottom:1px solid #e6cf84; font-size:.9rem; text-align:center; }
+.demo-banner code { background:rgba(0,0,0,.08); padding:0 .25rem; border-radius:4px; }

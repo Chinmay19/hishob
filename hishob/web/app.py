@@ -43,7 +43,7 @@ def eur(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,}"
 
 
-def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None = None) -> FastAPI:
+def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None = None, demo: bool = False) -> FastAPI:
     """`rules` returns the classifier rules (default: the project's rules.toml plus your rules.local.toml)."""
     if rules is None:
         from ..cli import _rules
@@ -81,7 +81,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         return response
 
     def page(request: Request, name: str, **ctx):
-        return templates.TemplateResponse(request, name, {"csrf": token, **ctx})
+        return templates.TemplateResponse(request, name, {"csrf": token, "demo": demo, **ctx})
 
     @app.get("/")
     def dashboard(request: Request):

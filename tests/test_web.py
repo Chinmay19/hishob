@@ -166,3 +166,48 @@ def test_uppercase_extension_works_and_the_streamed_size_limit_applies(web, monk
 def test_money_formatting():
     from hishob.web.app import eur
     assert [eur(1234.6), eur(-0.3), eur(-35), eur(0), eur(1000000)] == ["€1,235", "€0", "-€35", "€0", "€1,000,000"]
+
+
+def test_demo_mode_builds_a_populated_throwaway_app_and_never_touches_real_files(monkeypatch, tmp_path):
+    from hishob.web.demo import build_demo
+    opened = []
+    real_read = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (opened.append(self.name), real_read(self, *a, **k))[1])
+    d = build_demo()
+    try:
+        assert ".env" not in opened and "rules.local.toml" not in opened                     # personal files are never read
+        assert d.db.parent == d.folder and d.folder.name.startswith("hishob-demo-")
+        c = TestClient(create_app(d.db, d.env, rules=lambda: d.rules, demo=True), base_url=HOST)
+        page = c.get("/").text
+        assert "Demo mode" in page and "Spending by category" in page and "No transactions yet" not in page
+        assert "Demo mode" not in create_and_get(tmp_path, d)
+    finally:
+        d.cleanup()
+    assert not d.folder.exists()
+
+
+def create_and_get(tmp_path, d):
+    c = TestClient(create_app(tmp_path / "real.db", d.env, rules=lambda: d.rules), base_url=HOST)
+    return c.get("/imports").text
+
+
+def test_serve_demo_refuses_to_mix_with_real_paths(capsys):
+    from hishob import cli
+    with pytest.raises(SystemExit):
+        cli.main(["serve", "--demo", "--db", "x.db"])
+    assert "do not combine" in capsys.readouterr().err
+
+
+def test_stale_demo_folders_are_swept_but_fresh_ones_and_other_folders_stay(tmp_path):
+    import os
+    import time
+
+    from hishob.web.demo import sweep_stale
+    old, fresh, other = tmp_path / "hishob-demo-old", tmp_path / "hishob-demo-new", tmp_path / "keep-me"
+    for d in (old, fresh, other):
+        d.mkdir()
+    past = time.time() - 7200
+    os.utime(old, (past, past))
+    os.utime(other, (past, past))
+    sweep_stale(tmp=tmp_path)
+    assert not old.exists() and fresh.exists() and other.exists()

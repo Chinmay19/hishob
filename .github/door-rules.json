@@ -39,7 +39,10 @@
   "sensitive_extra_paths": [
     "uv.lock",
     "pyproject.toml",
-    "requirements*.txt"
+    "requirements*.txt",
+    "*/uv.lock",
+    "*/pyproject.toml",
+    "*/requirements*.txt"
   ],
   "sensitive_extra_patches": [],
   "size_exempt_paths": [

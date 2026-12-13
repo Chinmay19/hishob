@@ -243,16 +243,24 @@ def post_to_pr(branch: str, head: str, result: dict, gh=run_gh, out=print) -> bo
         body = render_comment(result, head)
         login = gh("api", "user", "--jq", ".login")
         existing = gh("api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--jq",
-                      f'.[] | select(.user.login == "{login}") | select(.body | contains("<!-- {MARKER} ")) | .id')
+                      f'.[] | select(.user.login == "{login}") | select(.body | contains("<!-- {MARKER} sha={head} ")) | .id')
         comment_id = existing.splitlines()[0] if existing else ""
         if comment_id:
             gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
         else:
             gh("api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "-f", f"body={body}")
-        gh("label", "create", LABEL_TRIGGER, "--color", "ededed", "--description", "Transient: re-runs the PR workflow after a review verdict", "--force")
-        gh("pr", "edit", number, "--add-label", LABEL_TRIGGER)
-        gh("pr", "edit", number, "--remove-label", LABEL_TRIGGER)
-        out(f"AI review: verdict posted on PR #{number}.")
+        triggered = True
+        try:                                                       # best effort: the verdict is already posted either way
+            gh("label", "create", LABEL_TRIGGER, "--color", "ededed", "--description", "Transient: re-runs the PR workflow after a review verdict", "--force")
+            gh("pr", "edit", number, "--add-label", LABEL_TRIGGER)
+        except Exception:                                          # noqa: BLE001
+            triggered = False
+        finally:
+            try:
+                gh("pr", "edit", number, "--remove-label", LABEL_TRIGGER)
+            except Exception:                                      # noqa: BLE001
+                pass
+        out(f"AI review: verdict posted on PR #{number}." + ("" if triggered else " (could not trigger the PR workflow; it picks the verdict up on the next push or label change)"))
         return True
     except Exception as e:                                       # noqa: BLE001
         out(f"AI review: could not post the verdict ({type(e).__name__}); the review itself is unaffected.")

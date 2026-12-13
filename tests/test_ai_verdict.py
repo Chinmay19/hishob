@@ -36,9 +36,11 @@ def test_the_newest_verdict_for_the_commit_wins_and_slurped_pages_are_flattened(
     assert av.verdict(list(reversed(pages)), "Chinmay19", SHA) == "pass"
 
 
-def test_the_marker_must_be_the_first_line_so_quoted_text_cannot_forge_it():
-    forged = {"user": {"login": "Chinmay19"}, "body": f"hello\n  <!-- ai-review-local sha={SHA} blocking=false -->"}
-    assert av.verdict([forged], "Chinmay19", SHA) == "none"
+def test_the_marker_must_be_the_very_start_of_the_comment_so_a_later_line_cannot_forge_it():
+    marker = f"<!-- ai-review-local sha={SHA} blocking=false -->"
+    for body in (f"hello\n{marker}", f"hello\n  {marker}", f"\n{marker}", f"x {marker}"):
+        assert av.verdict([{"user": {"login": "Chinmay19"}, "body": body}], "Chinmay19", SHA) == "none", body
+    assert av.verdict([{"user": {"login": "Chinmay19"}, "body": f"{marker}\nrest"}], "Chinmay19", SHA) == "pass"
 
 
 def test_model_output_cannot_forge_a_marker_in_the_rendered_comment():
@@ -95,11 +97,26 @@ def test_posting_creates_the_comment_and_triggers_the_pr_workflow_with_a_label_t
     assert f"sha={SHA}" in body
 
 
-def test_posting_updates_the_existing_comment_instead_of_adding_a_second_one():
+def test_posting_updates_the_comment_for_the_same_commit_instead_of_adding_a_second_one():
     gh = FakeGh(existing="4242")
     assert rl.post_to_pr("feature", SHA, {"summary": "ok", "findings": []}, gh=gh, out=lambda s: None)
     methods = [c[2] for c in gh.calls if c[:2] == ("api", "-X")]
     assert methods == ["PATCH"] and any("comments/4242" in " ".join(c) for c in gh.calls)
+    lookup = next(" ".join(c) for c in gh.calls if "--paginate" in c)
+    assert f"ai-review-local sha={SHA} " in lookup                 # one comment per reviewed commit: a blocked, unpushed commit cannot overwrite the head's verdict
+
+
+def test_a_failing_label_toggle_does_not_undo_the_posted_verdict_and_the_label_is_always_removed():
+    class FlakyGh(FakeGh):
+        def __call__(self, *args):
+            if "--add-label" in args:
+                self.calls.append(args)
+                raise OSError("label failed")
+            return super().__call__(*args)
+    gh, lines = FlakyGh(), []
+    assert rl.post_to_pr("feature", SHA, {"summary": "ok", "findings": []}, gh=gh, out=lines.append) is True
+    assert any("--remove-label" in c for c in gh.calls)            # cleanup runs even though adding failed
+    assert any("verdict posted" in ln for ln in lines) and any("next push" in ln for ln in lines)
 
 
 def test_no_open_pr_or_gh_trouble_never_raises():

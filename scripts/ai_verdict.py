@@ -14,7 +14,7 @@ import re
 import sys
 from pathlib import Path
 
-MARKER = re.compile(r"^<!-- ai-review-local sha=([0-9a-f]{40}) blocking=(true|false) -->", re.M)
+MARKER = re.compile(r"<!-- ai-review-local sha=([0-9a-f]{40}) blocking=(true|false) -->")      # used with .match(): the marker is the very first thing in the comment
 
 
 def flatten(items: list) -> list[dict]:
@@ -29,7 +29,7 @@ def verdict(comments: list, owner: str, sha: str) -> str:
     for c in flatten(comments):
         if (c.get("user") or {}).get("login") != owner:
             continue
-        m = MARKER.search(c.get("body") or "")                   # the marker is the first line; render_comment() neutralises forged ones
+        m = MARKER.match(c.get("body") or "")                    # anchored at the start of the body; render_comment() also neutralises forged ones
         if m and m.group(1) == sha:
             stamp = c.get("updated_at") or c.get("created_at") or ""
             if best is None or stamp >= best[0]:

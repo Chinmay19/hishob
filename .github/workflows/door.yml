@@ -124,6 +124,9 @@ jobs:
   automerge:
     name: Auto-merge (owner and Dependabot PRs)
     needs: classify
+    # Also runs when `classify` failed: then auto-merge is switched OFF, so a reviewed earlier commit cannot ride along with a newer unreviewed one.
+    # Skipped only when this run itself was cancelled (a newer run for the same PR replaces it).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -135,8 +138,9 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           AUTO: ${{ needs.classify.outputs.auto_merge }}
+          CLASSIFY: ${{ needs.classify.result }}
         run: |
-          if [ "$AUTO" = "true" ]; then
+          if [ "$CLASSIFY" = "success" ] && [ "$AUTO" = "true" ]; then
             gh pr merge "$PR" --repo "$REPO" --auto --squash        # merges only after every required check is green
           else
             gh pr merge "$PR" --repo "$REPO" --disable-auto || true

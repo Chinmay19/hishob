@@ -31,7 +31,7 @@ jobs:
       title_ok: ${{ steps.c.outputs.title_ok }}
       reasons: ${{ steps.c.outputs.reasons }}
     steps:
-      - uses: actions/checkout@v4        # for pull_request_target this is the base branch: trusted code and rules
+      - uses: actions/checkout@v7        # for pull_request_target this is the base branch: trusted code and rules
       - id: c
         env:
           GH_TOKEN: ${{ github.token }}

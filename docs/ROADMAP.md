@@ -174,6 +174,11 @@ annotations(txn_id, one_off INTEGER, event TEXT, note TEXT)      -- B3
 
 **Done when:** changing a rule changes labels, locked labels never change, and a golden test pins the sample classification.
 
+**SQL layout (decision 9):** A2 adds the second table, so this is where real migrations start.
+- Move the schema out of `store.py` into `hishob/finance/migrations/0001_init.sql` and add `0002_labels.sql`; a small runner (about 10 lines) applies files in order and records the version in `PRAGMA user_version`. Released migrations are never edited, only followed by a new one.
+- Tests: (1) a fresh database equals a golden schema snapshot, (2) a database created at version N-1 with rows in it upgrades to latest without losing data.
+- Door gate: switch the schema rule from a regex on `store.py` to the path rule `hishob/finance/migrations/**` (already listed as one-way).
+
 ## A3. Synthetic data generator (P0, S-M) — DONE
 
 **Result:** `hishob/demo_data.py` (`python -m hishob demo-data`), 809 transactions for 2025, `truth.json` answer key, 60 tests incl. row-by-row agreement with the truth.
@@ -388,3 +393,4 @@ Design notes:
 6. Name of the umbrella: **keep `hishob`** with modules `finance`, `trips`, `pantry` (or rename now, which is cheapest before the first commit).
 7. Trips for friends: **link-based guest access once hosted** vs an on-device-only splitter with no integration.
 8. Shared trip ledger when friends also use the app: **one host with per-member invite links (option A, decided)** vs peer-to-peer file exchange (option B, deferred).
+9. Where SQL lives: **schema and migrations in numbered `.sql` files (from A2); reporting queries in `.sql` files once past about 10 lines or reused, each tested against `truth.json`; small statements and dynamic SQL stay inline in Python.** No ORM, no aiosql: a loader of about 10 lines is enough. Optional later: `sqlfluff` in CI.

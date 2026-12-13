@@ -110,6 +110,7 @@ uv run pytest          # synthetic data only; also runs tests/private/ if you ha
 ## Roadmap
 
 The full backlog, scoping and architecture (a unified finance / group trips / pantry suite) are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+The live backlog (epics, stories, tasks) is in [Issues](https://github.com/Chinmay19/hishob/issues), grouped by [release milestones](https://github.com/Chinmay19/hishob/milestones).
 Done so far: CSV parsing for three banks, classification, PDF report, synthetic demo data, SQLite store with de-duplication.
 Next: a labels layer so category fixes re-run the analysis instantly, then the local web app.
 

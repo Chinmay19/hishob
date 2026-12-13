@@ -67,20 +67,23 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
     m = BUMP.search(title)
     if m and m.group(1) != m.group(2) and not (files and len(bumps) == len(files)):
         reasons.append(f"major dependency bump ({m.group(1)} -> {m.group(2)})")
+        sensitive_hit = True
 
     for f in files:
         name = f["filename"]
         if name in bumps:
             continue                                    # routine action version bump: CI proves it, git reverts it
-        if any(fnmatch.fnmatch(name, pat) for pat in cfg["one_way_paths"]):
-            reasons.append(f"touches protected path {name}")
-            sensitive_hit = True
+        for old_or_new in (name, f.get("previous_filename") or ""):          # a rename must not hide a protected file
+            if old_or_new and any(fnmatch.fnmatch(old_or_new, pat) for pat in cfg["one_way_paths"]):
+                reasons.append(f"touches protected path {old_or_new}")
+                sensitive_hit = True
         for rule in cfg["one_way_patches"]:
             if name == rule["path"] and re.search(rule["regex"], f.get("patch") or "", re.M):
                 reasons.append(f"{rule['why']} in {name}")
                 sensitive_hit = True
         if cfg["removing_tests_is_one_way"] and f.get("status") == "removed" and name.startswith("tests/"):
             reasons.append(f"deletes test file {name}")
+            sensitive_hit = True            # (tests can only be removed with a human looking)
     counted = [f for f in files if not any(fnmatch.fnmatch(f["filename"], pat) for pat in cfg.get("size_exempt_paths", []))]
     changed = sum(f.get("additions", 0) + f.get("deletions", 0) for f in counted)
     if len(counted) > cfg["max_files"]:
@@ -88,7 +91,10 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
     if changed > cfg["max_changed_lines"]:
         reasons.append(f"large change: {changed} lines")
 
-    sensitive = sensitive_hit
+    sensitive = sensitive_hit or any(
+        any(fnmatch.fnmatch(n, pat) for pat in cfg.get("sensitive_extra_paths", []))
+        or any(n == rule["path"] and re.search(rule["regex"], f.get("patch") or "", re.M) for rule in cfg.get("sensitive_extra_patches", []))
+        for f in files for n in (f["filename"], f.get("previous_filename") or "") if n)         # dependencies: a model verdict alone is not enough
     door = "one-way" if reasons else "two-way"
     trusted = author in cfg["trusted_authors"]
     # The owner's PRs (two-way or one-way) auto-merge once the local AI review of the exact head commit passed; other trusted authors

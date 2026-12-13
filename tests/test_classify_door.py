@@ -24,7 +24,6 @@ def door(files, title="feat: x", labels=(), author="Chinmay19", draft=False, ver
     [f("rules.toml")],
     [f("docs/ROADMAP.md")],
     [f("hishob/store.py", patch="+    def new_helper(self):\n+        return 1")],      # store code without a schema change
-    [f("pyproject.toml", patch='-    "reportlab>=4.0",\n+    "reportlab>=4.1",')],
 ])
 def test_everyday_changes_are_two_way_doors_and_auto_merge_for_trusted_authors(files):
     r = door(files)
@@ -167,3 +166,25 @@ def test_nobody_else_auto_merges_and_the_hold_label_and_drafts_stop_it():
     assert door(two_way, author="github-actions[bot]")["auto_merge"] is False                   # the release PR is merged by hand
     assert door(two_way, draft=True)["auto_merge"] is False
     assert door(two_way, labels=["needs-human-approval"])["auto_merge"] is False
+
+
+def test_renaming_a_sensitive_file_does_not_hide_it():
+    renamed = {**f("docs/notes.md", status="renamed"), "previous_filename": ".githooks/pre-push"}
+    r = door([renamed], verdict="pass")
+    assert r["sensitive"] is True and r["auto_merge"] is False
+
+
+def test_dependency_test_deletion_and_lockfile_changes_are_sensitive():
+    dep = f("pyproject.toml", patch='@@\n-  "pypdf>=4",\n+  "evilpkg>=1",')
+    assert door([dep], verdict="pass")["auto_merge"] is False
+    assert door([f("uv.lock")], verdict="pass")["auto_merge"] is False
+    assert door([f("tests/test_x.py", status="removed")], verdict="pass")["auto_merge"] is False
+    assert door([f("pyproject.toml", patch='@@\n-version = "0.1"\n+version = "0.2"')], verdict="pass")["auto_merge"] is True
+    assert door([f("README.md")], title="build(deps): Bump x from 1.0 to 2.0", verdict="pass")["auto_merge"] is False
+
+
+def test_a_dependency_bump_by_dependabot_still_auto_merges_when_two_way():
+    bump = f("pyproject.toml", patch='-    "reportlab>=4.0",\n+    "reportlab>=4.1",')
+    r = door([bump], author="dependabot[bot]", title="chore(deps): Bump reportlab from 4.0 to 4.1")
+    assert r["door"] == "two-way" and r["auto_merge"] is True
+    assert door([bump], verdict="pass")["auto_merge"] is False          # the owner's own dependency edits need a human

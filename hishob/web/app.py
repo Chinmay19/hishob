@@ -39,8 +39,8 @@ def _host_ok(value: str) -> bool:
 
 
 def eur(x: Decimal | int | float) -> str:
-    x = Decimal(x)
-    return f"{'-' if x < 0 else ''}€{abs(x):,.0f}"
+    x = Decimal(x).quantize(Decimal(1))                       # round first, so a tiny negative is "€0", not "-€0"
+    return f"{'-' if x < 0 else ''}€{abs(x):,}"
 
 
 def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None = None) -> FastAPI:

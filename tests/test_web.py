@@ -96,7 +96,7 @@ def test_oversized_uploads_are_refused(web, monkeypatch):
 def test_posts_need_the_csrf_token(web):
     assert upload(web, a_csv(web), token="").status_code == 403
     assert upload(web, a_csv(web), token="wrong").status_code == 403
-    assert upload(web, a_csv(web), token="tøken").status_code == 403           # non-ASCII must be a clean 403, not a crash
+    assert upload(web, a_csv(web), token="tøken".encode()).status_code == 403           # non-ASCII must be a clean 403, not a crash
     assert upload(web, a_csv(web)).status_code == 200
 
 
@@ -161,3 +161,8 @@ def test_uppercase_extension_works_and_the_streamed_size_limit_applies(web, monk
         yield b"y" * 60                                              # no Content-Length: the stream itself is counted
     r = web.client.post("/imports/upload", content=chunks(), headers={"X-CSRF-Token": web.token, "X-Filename": "a.csv"})
     assert r.status_code == 413
+
+
+def test_money_formatting():
+    from hishob.web.app import eur
+    assert [eur(1234.6), eur(-0.3), eur(-35), eur(0), eur(1000000)] == ["€1,235", "€0", "-€35", "€0", "€1,000,000"]

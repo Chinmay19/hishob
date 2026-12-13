@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.1.0 (2026-12-13)
+
+
+### Features
+
+* **demo:** generic account, card and file names; CARD_ALIAS setting ([c4d39aa](https://github.com/Chinmay19/hishob/commit/c4d39aa0ee12f703fdf1b46fcb9e74c36cf8919d))
+* parse, classify and analyse bank exports; PDF report; SQLite store with idempotent import ([829e0ef](https://github.com/Chinmay19/hishob/commit/829e0ef966ced6c61accf84500e5523808f59fd3))
+* synthetic demo data generator with answer key and sample report ([7e2b557](https://github.com/Chinmay19/hishob/commit/7e2b5579046b6d603e6a37e336f9655130fdb919))
+
+
+### Documentation
+
+* link the backlog and milestones from the README ([#27](https://github.com/Chinmay19/hishob/issues/27)) ([57b0939](https://github.com/Chinmay19/hishob/commit/57b093949eaa081aebc36483913aeb436c3211f1))
+* name platform stories R1-R10 so they do not clash with P0-P3 priorities ([#58](https://github.com/Chinmay19/hishob/issues/58)) ([0f0df75](https://github.com/Chinmay19/hishob/commit/0f0df754d3464fadc5ddaa3d2082bfa20625203b))
+* README and roadmap ([6301078](https://github.com/Chinmay19/hishob/commit/6301078b122d118f03819ec4e7f1604e7e7200ea))
+* record decision on where SQL lives (migrations and queries as .sql files) ([fbe1d70](https://github.com/Chinmay19/hishob/commit/fbe1d70bc1443a17238fad150909761c0482082e))
+
+
+### Tests
+
+* pipeline, demo data, store and privacy-guard tests ([3b14229](https://github.com/Chinmay19/hishob/commit/3b142291f59d964cb98ddbb977bff4b82a3a6bf3))
+
+
+### CI
+
+* **deps:** Bump actions/checkout from 4 to 7 ([#4](https://github.com/Chinmay19/hishob/issues/4)) ([0950ba1](https://github.com/Chinmay19/hishob/commit/0950ba14ce5f49622bac65ad94343cc3c8cd7f51))
+* **deps:** Bump actions/upload-artifact from 4 to 7 ([#2](https://github.com/Chinmay19/hishob/issues/2)) ([cc8b519](https://github.com/Chinmay19/hishob/commit/cc8b519d6f6c4dda37c04f398fc828a1534d3c8e))
+* **deps:** Bump astral-sh/setup-uv from 5 to 7 ([#3](https://github.com/Chinmay19/hishob/issues/3)) ([a451b6d](https://github.com/Chinmay19/hishob/commit/a451b6d07f24646febcb4c7a24adcb9e19424197))
+* door gate (auto-merge two-way doors, human approval for one-way doors) ([12d06e7](https://github.com/Chinmay19/hishob/commit/12d06e7d342cca2d0557368373feac36ea638fb6))
+* GitHub Actions workflow, Dependabot and issue/PR templates ([3d4fb07](https://github.com/Chinmay19/hishob/commit/3d4fb0739f1dc3b1a0841d98480c3d16c7676675))
+* make the door gate friendlier (approval link, narrower rules) ([#57](https://github.com/Chinmay19/hishob/issues/57)) ([c57a88f](https://github.com/Chinmay19/hishob/commit/c57a88f5565789103a92c197ca556bde75bf7eeb))
+* release automation with release-please (R4) ([#59](https://github.com/Chinmay19/hishob/issues/59)) ([9f98024](https://github.com/Chinmay19/hishob/commit/9f98024106104e9baba4eca81a2e586192056230))
+* release tags as vX.Y.Z and release PR titles without the package name ([#61](https://github.com/Chinmay19/hishob/issues/61)) ([be826cf](https://github.com/Chinmay19/hishob/commit/be826cf581b2933b189ff4a92b122475cecab194))
+
+
+### Chores
+
+* initial project import ([720f50b](https://github.com/Chinmay19/hishob/commit/720f50bc0206a0fb2607297efd9e42227995d0fb))
+* remove placeholder file ([955d1fc](https://github.com/Chinmay19/hishob/commit/955d1fc0f1a9c3a14193f255ec3707398e275678))
+* repository foundation (license, privacy guard, tooling config) ([a999ae8](https://github.com/Chinmay19/hishob/commit/a999ae895c16de43eb14f5bdd650c2d6240b3540))

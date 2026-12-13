@@ -1,0 +1,81 @@
+"""The door classifier decides what may auto-merge, so its rules are pinned by tests."""
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts.classify_door import classify, flatten
+
+ROOT = Path(__file__).resolve().parent.parent
+CFG = json.loads((ROOT / ".github" / "door-rules.json").read_text())
+
+
+def f(name, status="modified", add=5, dele=1, patch=""):
+    return {"filename": name, "status": status, "additions": add, "deletions": dele, "patch": patch}
+
+
+def door(files, title="feat: x", labels=(), author="Chinmay19", draft=False):
+    return classify(files, title, set(labels), author, draft, CFG)
+
+
+@pytest.mark.parametrize("files", [
+    [f("README.md")],
+    [f("hishob/analysis.py"), f("tests/test_analysis.py")],
+    [f("rules.toml")],
+    [f("docs/ROADMAP.md")],
+    [f("hishob/store.py", patch="+    def new_helper(self):\n+        return 1")],      # store code without a schema change
+    [f("pyproject.toml", patch='-    "reportlab>=4.0",\n+    "reportlab>=4.1",')],
+])
+def test_everyday_changes_are_two_way_doors_and_auto_merge_for_trusted_authors(files):
+    r = door(files)
+    assert r["door"] == "two-way" and r["reasons"] == [] and r["auto_merge"] is True
+
+
+@pytest.mark.parametrize("files,why", [
+    ([f(".github/workflows/ci.yml")], "protected path"),                     # CI can't weaken its own checks unreviewed
+    ([f(".github/door-rules.json")], "protected path"),
+    ([f("scripts/check_privacy.py")], "protected path"),
+    ([f(".gitignore")], "protected path"),
+    ([f("LICENSE")], "protected path"),
+    ([f("Dockerfile")], "protected path"),
+    ([f("hishob/store.py", patch="-SCHEMA_VERSION = 1\n+SCHEMA_VERSION = 2")], "database schema"),
+    ([f("hishob/store.py", patch="+CREATE TABLE labels(id INTEGER)")], "database schema"),
+    ([f("pyproject.toml", patch='-license = "MIT"\n+license = "AGPL-3.0-only"')], "license change"),
+    ([f("tests/test_store.py", status="removed")], "deletes test file"),
+    ([f(f"hishob/m{i}.py") for i in range(41)], "large change"),
+    ([f("hishob/big.py", add=1500, dele=1)], "large change"),
+])
+def test_hard_to_reverse_changes_are_one_way_doors_and_never_auto_merge(files, why):
+    r = door(files)
+    assert r["door"] == "one-way" and r["auto_merge"] is False
+    assert any(why in x for x in r["reasons"]), r["reasons"]
+
+
+def test_titles_labels_and_dependency_majors():
+    assert door([f("README.md")], title="feat!: drop the old CLI")["door"] == "one-way"
+    assert door([f("README.md")], title="fix: thing", labels=["needs-human-approval"])["door"] == "one-way"
+    assert door([f("uv.lock")], title="chore(deps): Bump matplotlib from 3.8.4 to 3.9.0")["door"] == "two-way"     # minor
+    major = door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 5.0.0", author="dependabot[bot]")
+    assert major["door"] == "one-way" and major["auto_merge"] is False
+    assert door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 4.2.1", author="dependabot[bot]")["auto_merge"] is True
+
+
+def test_strangers_and_drafts_never_auto_merge_even_for_harmless_changes():
+    assert door([f("README.md")], author="someone-else")["door"] == "two-way"
+    assert door([f("README.md")], author="someone-else")["auto_merge"] is False
+    assert door([f("README.md")], draft=True)["auto_merge"] is False
+
+
+def test_conventional_title_is_required():
+    assert door([f("README.md")], title="Update stuff")["title_ok"] is False
+    assert door([f("README.md")], title="docs(readme): explain setup")["title_ok"] is True
+
+
+def test_the_first_import_pr_would_be_a_one_way_door():
+    files = [f(".github/workflows/ci.yml"), f("LICENSE")] + [f(f"hishob/m{i}.py") for i in range(42)]
+    r = door(files)
+    assert r["door"] == "one-way" and len(r["reasons"]) >= 3
+
+
+def test_slurped_pages_are_flattened():
+    assert [x["filename"] for x in flatten([[f("a")], [f("b"), f("c")]])] == ["a", "b", "c"]

@@ -22,6 +22,22 @@ uv run ruff check .
 4. Open a PR that says `Closes #<issue>`. CI (privacy guard, lint, tests on Python 3.11 and 3.13) must pass; PRs are squash-merged.
 5. Releases are cut from `main` with semantic-version tags (`v0.2.0`).
 
+## Two-way and one-way doors (how PRs get merged)
+Every PR is classified automatically by the **Door gate** workflow (`.github/workflows/door.yml`, rules in `.github/door-rules.json`):
+
+| | Two-way door | One-way door |
+|---|---|---|
+| Meaning | easy to undo; little harm if it goes wrong | hard or costly to undo |
+| Examples | features, fixes, docs, tests, category rules, minor dependency bumps | database schema changes, CI/workflow or privacy-guard changes, license, Docker/deploy files, breaking changes (`feat!:`), major dependency bumps, deleting tests, very large PRs |
+| Merge | **auto-merges (squash) as soon as all required checks pass** | **waits for a human**: the `one-way-door` environment must be approved in the GitHub Actions UI |
+| Who | PRs from the owner and Dependabot only; strangers' PRs always need a human | anyone's PR |
+
+- Add the label `needs-human-approval` to force a PR into the one-way category.
+- The classification is recomputed on every push; the labels `door:one-way` / `door:two-way` are set by the bot, do not edit them by hand.
+- The workflow runs from the `main` branch (a PR cannot change its own classification) and never executes PR code.
+- The PR title must be a Conventional Commit, because it becomes the squash commit and drives release notes.
+- Required checks on `main`: Privacy guard, Lint, Tests (3.11, 3.13), Door gate.
+
 ## Licensing
 The project is MIT-licensed today. By contributing you agree your contribution is licensed under the project's license,
 and that the maintainer may change the project's license in the future (for example to a copyleft license).

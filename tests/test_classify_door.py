@@ -56,7 +56,7 @@ def test_titles_labels_and_dependency_majors():
     assert door([f("README.md")], title="fix: thing", labels=["needs-human-approval"])["door"] == "one-way"
     assert door([f("uv.lock")], title="chore(deps): Bump matplotlib from 3.8.4 to 3.9.0")["door"] == "two-way"     # minor
     major = door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 5.0.0", author="dependabot[bot]")
-    assert major["door"] == "one-way" and major["auto_merge"] is True       # flagged, not blocked
+    assert major["door"] == "one-way" and major["auto_merge"] is False
     assert door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 4.2.1", author="dependabot[bot]")["auto_merge"] is True
 
 
@@ -127,10 +127,12 @@ def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog()
     assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"
 
 
-def test_auto_merge_is_for_trusted_authors_and_can_be_put_on_hold_but_one_way_prs_are_only_flagged():
+def test_only_two_way_prs_from_trusted_authors_auto_merge_and_the_hold_label_stops_it():
     one_way = [f(".github/workflows/ci.yml")]
-    assert door(one_way)["door"] == "one-way" and door(one_way)["auto_merge"] is True      # flagged, not blocked
-    assert door(one_way, author="dependabot[bot]")["auto_merge"] is True
-    assert door(one_way, author="stranger")["auto_merge"] is False                           # strangers always need a manual merge
-    assert door(one_way, draft=True)["auto_merge"] is False
-    assert door([f("README.md")], labels=["needs-human-approval"])["auto_merge"] is False   # the hold label
+    assert door(one_way)["door"] == "one-way" and door(one_way)["auto_merge"] is False     # waits for the maintainer
+    assert door(one_way, author="dependabot[bot]")["auto_merge"] is False
+    two_way = [f("README.md")]
+    assert door(two_way)["auto_merge"] is True and door(two_way, author="dependabot[bot]")["auto_merge"] is True
+    assert door(two_way, author="stranger")["auto_merge"] is False                           # strangers always need a manual merge
+    assert door(two_way, draft=True)["auto_merge"] is False
+    assert door(two_way, labels=["needs-human-approval"])["auto_merge"] is False            # the hold label

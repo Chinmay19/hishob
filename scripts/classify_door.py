@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). Informational only: it never blocks a merge.
+"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). Two-way doors from trusted authors auto-merge on green CI; one-way doors wait for the maintainer to merge by hand.
 
 Used by .github/workflows/door.yml; the rules live in .github/door-rules.json. Standard library only.
 
@@ -90,7 +90,7 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
     return {
         "door": door,
         "reasons": sorted(set(reasons)),
-        "auto_merge": trusted and not draft and cfg["escalation_label"] not in labels,
+        "auto_merge": door == "two-way" and trusted and not draft and cfg["escalation_label"] not in labels,
         "title_ok": bool(CONVENTIONAL.match(title)),
     }
 

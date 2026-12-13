@@ -24,9 +24,9 @@ uv run ruff check .
 
 ## How PRs get merged
 1. Branch from `main`, open a PR with a Conventional Commit title (it becomes the squash commit and drives the changelog).
-2. A bot labels the PR and comments whether it is a **two-way door** (easy to undo) or a **one-way door** (hard to undo: schema/migrations, CI and privacy-guard changes, license, Docker/deploy files, breaking changes, major dependency bumps, deleting tests, very large code PRs) and why. This is information only; it never blocks anything. Rules: `.github/door-rules.json`.
-3. PRs from the owner and Dependabot **auto-merge (squash) as soon as the required checks are green**: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report. Add the label `needs-human-approval` (or run `gh pr merge --disable-auto`) to hold one back.
-4. Anyone else's PR, and the release PR, are merged by the maintainer by hand.
+2. A bot labels the PR and comments whether it is a **two-way door** (easy to undo) or a **one-way door** (hard to undo: schema/migrations, CI and privacy-guard changes, license, Docker/deploy files, breaking changes, major dependency bumps, deleting tests, very large code PRs) and why. Rules: `.github/door-rules.json`.
+3. **Two-way** PRs from the owner and Dependabot **auto-merge (squash) as soon as the required checks are green**: Privacy guard, Lint (ruff), Tests (Python 3.11 and 3.13), Demo report. Add the label `needs-human-approval` (or run `gh pr merge --disable-auto`) to hold one back.
+4. **One-way** PRs never auto-merge: they wait until the maintainer merges them by hand, which is the approval. So do anyone else's PR and the release PR.
 
 ## Releases
 Versions follow [SemVer](https://semver.org). `feat:` bumps the minor version (while below 1.0), `fix:` the patch, and a `!` or `BREAKING CHANGE` marks a breaking change.

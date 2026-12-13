@@ -31,7 +31,7 @@ def repo(tmp_path):
 
 
 def ok(**over):
-    r = {"blocking": False, "summary": "Looks fine.", "findings": []}
+    r = {"summary": "Looks fine.", "findings": []}
     r.update(over)
     return r
 
@@ -40,7 +40,7 @@ def test_clean_review_passes_and_runs_in_a_throwaway_checkout_of_the_head_commit
     root, base, head = repo
     seen = {}
 
-    def runner(work, prompt):
+    def runner(work, prompt, **kw):
         seen["files"] = sorted(p.name for p in work.iterdir() if p.name != ".git")
         seen["head"] = sh(work, "rev-parse", "HEAD")
         seen["work"] = work
@@ -49,9 +49,9 @@ def test_clean_review_passes_and_runs_in_a_throwaway_checkout_of_the_head_commit
     lines = []
     assert rl.review(head, base, root, runner=runner, out=lines.append) == 0
     assert seen["files"] == ["a.py"] and seen["head"] == head
-    assert head[:10] in seen["prompt"] and base in seen["prompt"]
+    assert head[:10] in seen["prompt"] and base[:10] in seen["prompt"] and "-x = 1" in seen["prompt"]
     assert not seen["work"].exists()                                   # checkout removed afterwards
-    assert "worktree" not in sh(root, "worktree", "list").replace(str(root), "")   # and unregistered
+    assert sh(root, "worktree", "list").count("\n") == 0                            # and unregistered
     assert any("no blocking findings" in ln for ln in lines)
 
 
@@ -59,18 +59,18 @@ def test_blocker_or_major_findings_block_but_minor_ones_do_not(repo):
     root, base, head = repo
     finding = {"severity": "major", "file": "a.py", "line": 1, "issue": "Wrong value.", "suggestion": "Use 1."}
     lines = []
-    assert rl.review(head, base, root, runner=lambda w, p: ok(blocking=True, findings=[finding]), out=lines.append) == 1
+    assert rl.review(head, base, root, runner=lambda w, p, **k: ok(findings=[finding]), out=lines.append) == 1
     text = "\n".join(lines)
     assert "[major] a.py:1: Wrong value." in text and "-> Use 1." in text and "SKIP_AI_REVIEW=1" in text
     minor = {"severity": "nit", "file": "a.py", "issue": "taste"}
-    assert rl.review(head, base, root, force=True, runner=lambda w, p: ok(findings=[minor]), out=lambda s: None) == 0
+    assert rl.review(head, base, root, force=True, runner=lambda w, p, **k: ok(findings=[minor]), out=lambda s: None) == 0
 
 
 def test_the_result_is_cached_per_commit_and_force_reviews_again(repo):
     root, base, head = repo
     calls = []
 
-    def runner(work, prompt):
+    def runner(work, prompt, **kw):
         calls.append(1)
         return ok()
     rl.review(head, base, root, runner=runner, out=lambda s: None)
@@ -82,14 +82,14 @@ def test_the_result_is_cached_per_commit_and_force_reviews_again(repo):
 
 def test_a_cached_blocking_result_keeps_blocking(repo):
     root, base, head = repo
-    rl.review(head, base, root, runner=lambda w, p: ok(blocking=True, summary="bad"), out=lambda s: None)
-    assert rl.review(head, base, root, runner=lambda w, p: pytest.fail("must not run"), out=lambda s: None) == 1
+    rl.review(head, base, root, runner=lambda w, p, **k: ok(summary="bad", findings=[{"severity": "blocker", "file": "a.py", "issue": "leak"}]), out=lambda s: None)
+    assert rl.review(head, base, root, runner=lambda w, p, **k: pytest.fail("must not run"), out=lambda s: None) == 1
 
 
 def test_when_the_reviewer_cannot_run_the_push_is_not_blocked(repo):
     root, base, head = repo
 
-    def broken(work, prompt):
+    def broken(work, prompt, **kw):
         raise rl.ReviewUnavailable("timeout")
     lines = []
     assert rl.review(head, base, root, runner=broken, out=lines.append) == 0
@@ -100,7 +100,7 @@ def test_when_the_reviewer_cannot_run_the_push_is_not_blocked(repo):
 
 def test_nothing_to_review_when_head_equals_base(repo):
     root, base, head = repo
-    assert rl.review(base, base, root, runner=lambda w, p: pytest.fail("must not run"), out=lambda s: None) == 0
+    assert rl.review(base, base, root, runner=lambda w, p, **k: pytest.fail("must not run"), out=lambda s: None) == 0
 
 
 def test_default_base_is_the_merge_base_with_main(repo):
@@ -109,7 +109,7 @@ def test_default_base_is_the_merge_base_with_main(repo):
 
 
 def test_report_lists_the_worst_findings_first():
-    r = ok(blocking=True, findings=[
+    r = ok(findings=[
         {"severity": "nit", "file": "z.py", "issue": "n"}, {"severity": "blocker", "file": "a.py", "line": 3, "issue": "b"},
         {"severity": "minor", "file": "m.py", "issue": "m"}])
     text = rl.format_report(r, "abcdef1234567")
@@ -117,11 +117,79 @@ def test_report_lists_the_worst_findings_first():
     assert "AI review of abcdef1234: BLOCKING FINDINGS" in text
 
 
-def test_the_reviewer_may_only_read():
-    tools = rl.ALLOWED_TOOLS.split(",")
-    assert not {"Write", "Edit", "Bash"} & set(tools)                    # no bare Bash, Write or Edit
-    assert all(t.startswith("Bash(git ") for t in tools if t.startswith("Bash"))
+def test_the_reviewer_may_only_read_and_cannot_reach_home_or_the_real_checkout(tmp_path):
+    assert set(rl.ALLOWED_TOOLS.split(",")) == {"Read", "Grep", "Glob"}   # no Bash (git --output / --no-index), Write or Edit
     json.dumps(rl.SCHEMA)                                                # the schema is valid JSON
+    rules = rl.deny_rules(tmp_path / "repo")
+    for tool in ("Read", "Grep", "Glob"):
+        assert f"{tool}(~/**)" in rules
+        assert f"{tool}(//{str((tmp_path / 'repo').resolve()).lstrip('/')}/**)" in rules
+
+
+def test_the_claude_command_denies_paths_and_ignores_project_settings(tmp_path, monkeypatch):
+    seen = {}
+
+    class P:
+        stdout = json.dumps({"structured_output": {"summary": "s", "findings": []}, "total_cost_usd": 0.1})
+        stderr = ""
+        returncode = 0
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        return P()
+    monkeypatch.setattr(rl.shutil, "which", lambda name: "/bin/claude")
+    monkeypatch.setattr(rl.subprocess, "run", fake_run)
+    rl.run_claude(tmp_path, "prompt", deny=["Read(~/**)"])
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk" and cmd[cmd.index("--setting-sources") + 1] == "user"
+    assert cmd[cmd.index("--disallowedTools") + 1] == "Read(~/**)" and cmd[cmd.index("--allowedTools") + 1] == "Read,Grep,Glob"
+
+
+def test_blocking_is_decided_from_the_findings_not_the_models_flag(repo):
+    root, base, head = repo
+    nit_only = ok(findings=[{"severity": "nit", "file": "a.py", "issue": "n"}])
+    nit_only["blocking"] = True                                           # the model lies or is confused
+    assert rl.review(head, base, root, runner=lambda w, p, **k: nit_only, out=lambda s: None) == 0
+    blocker = ok(findings=[{"severity": "blocker", "file": "a.py", "issue": "b"}])
+    blocker["blocking"] = False
+    assert rl.review(head, base, root, force=True, runner=lambda w, p, **k: blocker, out=lambda s: None) == 1
+
+
+def test_the_cache_is_keyed_by_base_and_head(repo):
+    root, base, head = repo
+    sh(root, "checkout", "-q", "main")
+    (root / "b.py").write_text("y = 1\n")
+    sh(root, "add", "-A")
+    sh(root, "commit", "-q", "-m", "main moved")
+    new_base = sh(root, "rev-parse", "HEAD")
+    calls = []
+
+    def runner(work, prompt, **kw):
+        calls.append(prompt)
+        return ok()
+    rl.review(head, base, root, runner=runner, out=lambda s: None)
+    rl.review(head, new_base, root, runner=runner, out=lambda s: None)     # same commit, different base: reviewed again
+    assert len(calls) == 2
+
+
+def test_git_trouble_and_a_corrupt_cache_never_block_a_push(repo):
+    root, base, head = repo
+    lines = []
+    assert rl.review(head, "0" * 40, root, runner=lambda w, p, **k: ok(), out=lines.append) == 0     # invalid base
+    assert any("SKIPPED" in ln for ln in lines)
+    cache = root / ".git" / "ai-review"
+    cache.mkdir(exist_ok=True)
+    (cache / f"{base[:12]}-{head}.json").write_text("{not json")
+    calls = []
+    assert rl.review(head, base, root, runner=lambda w, p, **k: calls.append(1) or ok(), out=lambda s: None) == 0
+    assert calls == [1]                                                    # the broken entry was discarded and the review re-run
+
+
+def test_the_prompt_contains_the_diff_and_marks_truncation():
+    prompt = rl.build_prompt("b" * 40, "h" * 40, diff="+new line\n", log="abc1 change")
+    assert "+new line" in prompt and "abc1 change" in prompt and "truncated" not in prompt
+    big = rl.build_prompt("b" * 40, "h" * 40, diff="x" * (rl.MAX_DIFF_CHARS + 5))
+    assert "truncated" in big
 
 
 def test_skip_env_var_skips(monkeypatch, capsys):

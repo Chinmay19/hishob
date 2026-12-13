@@ -8,6 +8,6 @@ while read -r local_ref local_sha remote_ref _remote_sha; do
   case "$local_ref" in refs/heads/*) ;; *) continue ;; esac     # branches only, not tags
   [ "$local_sha" = "$zero" ] && continue                          # deleting a branch
   [ "$remote_ref" = "refs/heads/main" ] && continue               # main is protected on GitHub anyway
-  python3 "$root/scripts/review_local.py" --head "$local_sha" || exit 1
+  python3 "$root/scripts/review_local.py" --head "$local_sha" </dev/null || exit 1
 done
 exit 0

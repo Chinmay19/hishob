@@ -116,3 +116,10 @@ def test_docs_do_not_count_toward_the_size_limits_but_code_does():
     assert door(docs)["door"] == "two-way"
     assert door(docs + [f("hishob/big.py", add=1500, dele=1)])["door"] == "one-way"
     assert door([f(f"hishob/m{i}.py") for i in range(41)] + docs)["door"] == "one-way"
+
+
+def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog():
+    r = door([f("CHANGELOG.md"), f("pyproject.toml")], title="chore(main): release 0.2.0", author="github-actions[bot]")
+    assert r["door"] == "one-way" and r["auto_merge"] is False
+    assert any("release PR" in x for x in r["reasons"])
+    assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"

@@ -58,6 +58,10 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
         reasons.append(f"labelled {cfg['escalation_label']}")
     if BREAKING.match(title) or "BREAKING CHANGE" in title:
         reasons.append("breaking change in the title")
+    for pat in cfg.get("one_way_titles", []):
+        if re.search(pat, title):
+            reasons.append("release PR (cutting a release is a one-way door)")
+
     bumps = {f["filename"] for f in files if is_action_bump(f, title, author, cfg)}
     m = BUMP.search(title)
     if m and m.group(1) != m.group(2) and not (files and len(bumps) == len(files)):

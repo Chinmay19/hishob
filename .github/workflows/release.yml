@@ -7,6 +7,9 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:           # PRs that auto-merge do not fire the push trigger (GitHub ignores events caused by the workflow token),
+  schedule:                    # so also run daily, or on demand: gh workflow run release.yml
+    - cron: "17 6 * * *"
 
 permissions:
   contents: write

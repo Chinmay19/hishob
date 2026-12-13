@@ -8,21 +8,44 @@
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
   "changelog-sections": [
-    {"type": "feat", "section": "Features"},
-    {"type": "fix", "section": "Bug fixes"},
-    {"type": "perf", "section": "Performance"},
-    {"type": "refactor", "section": "Refactoring"},
-    {"type": "docs", "section": "Documentation"},
-    {"type": "test", "section": "Tests"},
-    {"type": "ci", "section": "CI"},
-    {"type": "build", "section": "Build"},
-    {"type": "chore", "section": "Chores"}
+    {
+      "type": "feat",
+      "section": "Features"
+    },
+    {
+      "type": "fix",
+      "section": "Bug fixes"
+    },
+    {
+      "type": "perf",
+      "section": "Performance"
+    },
+    {
+      "type": "refactor",
+      "section": "Refactoring"
+    },
+    {
+      "type": "docs",
+      "section": "Documentation"
+    },
+    {
+      "type": "test",
+      "section": "Tests"
+    },
+    {
+      "type": "ci",
+      "section": "CI"
+    },
+    {
+      "type": "build",
+      "section": "Build"
+    },
+    {
+      "type": "chore",
+      "section": "Chores"
+    }
   ],
   "packages": {
-    ".": {
-      "extra-files": [
-        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='hishob')].version"}
-      ]
-    }
+    ".": {}
   }
 }

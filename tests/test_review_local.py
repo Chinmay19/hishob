@@ -256,3 +256,32 @@ def test_non_utf8_bytes_in_a_diff_do_not_break_the_git_helper(repo):
     sh(root, "add", "-A")
     sh(root, "commit", "-q", "-m", "latin-1 file")
     assert "caf" in rl.git("diff", f"{base}...HEAD", cwd=root)
+
+
+def test_a_hook_shipped_in_the_reviewed_commit_never_runs(repo):
+    root, base, head = repo
+    hooks = root / ".githooks"
+    hooks.mkdir()
+    marker = root.parent / "hook-ran"
+    hook = hooks / "post-checkout"
+    hook.write_text(f"#!/bin/sh\ntouch {marker}\n")
+    hook.chmod(0o755)
+    sh(root, "add", "-A")
+    sh(root, "commit", "-q", "-m", "ships a hook")
+    sh(root, "config", "core.hooksPath", ".githooks")              # the same setting this repo uses
+    new_head = sh(root, "rev-parse", "HEAD")
+    assert rl.review(new_head, base, root, runner=lambda w, p, **k: ok(), out=lambda s: None) == 0
+    assert not marker.exists()
+
+
+def test_the_pre_push_hook_really_blocks_only_on_exit_code_3(tmp_path):
+    hook = Path(__file__).parent.parent / ".githooks" / "pre-push"
+    root = tmp_path / "r"
+    (root / "scripts").mkdir(parents=True)
+    sh(root, "init", "-q")
+    stdin = "refs/heads/feature " + "a" * 40 + " refs/heads/feature " + "0" * 40 + "\n"
+    for code, pushes in [(0, True), (1, True), (3, False)]:
+        (root / "scripts" / "review_local.py").write_text(f"import sys; sys.exit({code})\n")
+        r = subprocess.run(["bash", str(hook)], cwd=root, input=stdin, text=True, capture_output=True,
+                           env={**os.environ, "SKIP_AI_REVIEW": ""})
+        assert (r.returncode == 0) is pushes, (code, r.returncode, r.stderr)

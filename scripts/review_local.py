@@ -157,7 +157,7 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
         log = git("log", "--oneline", f"{mb}..{head}", cwd=root)
         tmp = Path(tempfile.mkdtemp(prefix="hishob-review-"))
         work = tmp / "checkout"
-        git("worktree", "add", "--detach", str(work), head, cwd=root)
+        git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(work), head, cwd=root)   # the reviewed commit must not run hooks
         out(f"AI review: a separate Claude session is reading {base[:10]}..{head[:10]} (read-only, clean checkout). This takes a few minutes.")
         result = runner(work, build_prompt(base, head, diff, log), deny=deny_rules(root))
         try:

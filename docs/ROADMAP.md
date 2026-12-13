@@ -108,7 +108,7 @@ Platform epic (#12).
 | ID | Story | Issue | Priority | Status |
 |---|---|---|---|---|
 | R1 | CI: privacy guard, lint, tests on 3.11 and 3.13, demo report | #39 | P1 | done |
-| R2 | Door gate (two-way auto-merge, one-way human approval) | #40 | P1 | built, then removed as too heavy for a solo project |
+| R2 | Door flag: label and comment each PR as one-way or two-way; two-way PRs from the owner and Dependabot auto-merge on green CI, one-way PRs wait for a manual merge | #40 | P1 | done (simplified: no approval environment) |
 | R3 | Branch protection, security scanning, project board | #41 | P1 | done |
 | R4 | Release automation and the v0.1.0 tag | #42 | P1 | open |
 | R5 | Project site on GitHub Pages | #43 | P2 | open |

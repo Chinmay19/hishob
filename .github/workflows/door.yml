@@ -1,7 +1,7 @@
 name: PR type
 
-# Informational: labels every PR as a TWO-WAY door (easy to undo) or a ONE-WAY door (hard to undo), comments why, and turns on
-# auto-merge for the owner's and Dependabot's PRs. It never blocks a merge; the required checks are in ci.yml.
+# Labels every PR as a TWO-WAY door (easy to undo) or a ONE-WAY door (hard to undo) and comments why. Two-way PRs from the owner
+# and Dependabot get auto-merge (they merge when the required checks in ci.yml pass); one-way PRs wait for the maintainer to merge by hand.
 # Add the label `needs-human-approval` to a PR to keep auto-merge off ("hold"). Rules: .github/door-rules.json, logic: scripts/classify_door.py.
 #
 # SECURITY: this uses pull_request_target, so it runs the version of this file (and of the rules) that is on the base branch.
@@ -54,8 +54,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           DOOR: ${{ steps.c.outputs.door }}
         run: |
-          gh label create "door:one-way" --repo "$REPO" --color B60205 --description "Hard to reverse (information only)" --force
-          gh label create "door:two-way" --repo "$REPO" --color 0E8A16 --description "Easy to reverse (information only)" --force
+          gh label create "door:one-way" --repo "$REPO" --color B60205 --description "Hard to reverse " --force
+          gh label create "door:two-way" --repo "$REPO" --color 0E8A16 --description "Easy to reverse " --force
           if [ "$DOOR" = "one-way" ]; then add="door:one-way"; remove="door:two-way"; else add="door:two-way"; remove="door:one-way"; fi
           gh pr edit "$PR" --repo "$REPO" --add-label "$add"
           gh pr edit "$PR" --repo "$REPO" --remove-label "$remove" || true
@@ -77,6 +77,8 @@ jobs:
           fi
           if [ "$AUTO" = "true" ]; then
             merge="Auto-merge is on: it merges when the required checks pass. To stop it, add the label \`needs-human-approval\` or run \`gh pr merge --disable-auto\`."
+          elif [ "$DOOR" = "one-way" ]; then
+            merge="**Waiting for the maintainer:** this will not merge by itself. Merge it by hand once you are happy with it and the required checks pass."
           else
             merge="Auto-merge is off for this PR: merge it yourself when the required checks pass."
           fi

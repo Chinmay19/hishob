@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -107,7 +108,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     async def upload(request: Request):
         """One CSV per request (raw body, name in X-Filename): the page sends the dropped files one after another."""
         name = Path(unquote(request.headers.get("x-filename", ""))).name
-        if not name.lower().endswith(".csv") or name.startswith(".") or len(name) > 150:
+        if not name.lower().endswith(".csv") or name.startswith(".") or len(name) > 150 or any(ord(c) < 32 for c in name):
             raise HTTPException(400, "Only .csv files with a reasonable name are accepted.")
         declared = request.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > MAX_UPLOAD:
@@ -121,15 +122,21 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         s = settings()
         if s is None:
             raise HTTPException(409, "No .env file with your ACCOUNT_* numbers was found; copy .env.example to .env first.")
-        with tempfile.TemporaryDirectory(prefix="hishob-upload-") as tmp:
-            (Path(tmp) / name).write_bytes(b"".join(chunks))
-            try:
-                loaded = load_directory(Path(tmp), s.registry)
-            except Exception:                                    # noqa: BLE001 - say nothing about the content, not even in logs
-                raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
-        with Store(db_path) as store:
-            results = store.import_loaded(loaded, s.registry)
-            reclassify(store, classifier(s))                     # new rows get labels; manual (locked) labels stay
+        data = b"".join(chunks)
+
+        def work():                                              # parsing + SQLite + relabelling: off the event loop
+            with tempfile.TemporaryDirectory(prefix="hishob-upload-") as tmp:
+                (Path(tmp) / (name[:-4] + ".csv")).write_bytes(data)       # the loader globs "*.csv": normalise ".CSV"
+                try:
+                    loaded = load_directory(Path(tmp), s.registry)
+                except Exception:                                # noqa: BLE001 - say nothing about the content, not even in logs
+                    raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
+            with Store(db_path) as store:
+                results = store.import_loaded(loaded, s.registry)
+                reclassify(store, classifier(s))                 # new rows get labels; manual (locked) labels stay
+            return loaded, results
+
+        loaded, results = await run_in_threadpool(work)
         return JSONResponse({
             "name": name,
             "unrecognised": bool(loaded.unrecognised),

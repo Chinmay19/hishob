@@ -75,7 +75,7 @@ def test_unrecognised_file_is_reported_and_nothing_is_stored(web, tmp_path):
         assert s.summary()[0] == 0
 
 
-@pytest.mark.parametrize("name", ["report.txt", "../../etc/passwd", ".hidden.csv", ""])
+@pytest.mark.parametrize("name", ["report.txt", "../../etc/passwd", ".hidden.csv", "", "a%00b.csv", "a%0Ab.csv"])
 def test_only_plain_csv_names_are_accepted(web, name):
     r = upload(web, a_csv(web), name=name)
     assert r.status_code == 400
@@ -149,3 +149,14 @@ def test_very_long_names_and_unreadable_files_get_clean_errors(web, tmp_path, mo
     monkeypatch.setattr(m, "load_directory", lambda *a, **k: (_ for _ in ()).throw(ValueError("secret cell value 1234")))
     r = upload(web, a_csv(web))
     assert r.status_code == 422 and "1234" not in r.text
+
+
+def test_uppercase_extension_works_and_the_streamed_size_limit_applies(web, monkeypatch):
+    assert upload(web, a_csv(web), name=a_csv(web).name.replace(".csv", ".CSV")).status_code == 200
+    import hishob.web.app as m
+    monkeypatch.setattr(m, "MAX_UPLOAD", 100)
+    def chunks():
+        yield b"x" * 60
+        yield b"y" * 60                                              # no Content-Length: the stream itself is counted
+    r = web.client.post("/imports/upload", content=chunks(), headers={"X-CSRF-Token": web.token, "X-Filename": "a.csv"})
+    assert r.status_code == 413

@@ -39,13 +39,14 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "summary": {"type": "string", "maxLength": 160},
+        "files_read": {"type": "array", "maxItems": 40, "items": {"type": "string"}},
         "findings": {"type": "array", "maxItems": 5, "items": {"type": "object", "properties": {
             "severity": {"type": "string", "enum": ["blocker", "major", "minor"]},
             "file": {"type": "string"}, "line": {"type": "integer"},
             "issue": {"type": "string", "maxLength": 160}, "suggestion": {"type": "string", "maxLength": 100}},
             "required": ["severity", "file", "issue"]}},
     },
-    "required": ["summary", "findings"],
+    "required": ["summary", "findings", "files_read"],
 }
 ORDER = {"blocker": 0, "major": 1, "minor": 2, "nit": 3}      # "nit" is still accepted from older cached results
 
@@ -73,6 +74,7 @@ destructive one. (4) TESTS that cannot fail. (5) Workflow or script security. Ig
 Be TERSE. Output: a summary of at most one short sentence; at most 5 findings, worst first; each issue one plain sentence under 20 words, naming
 file and line; a suggestion only if it fits in 12 words. No praise, no restating the change, no nits. Do not quote personal data in a finding: say where it is.
 Severity: blocker = data leak, data loss or security hole; major = a bug users will hit; minor = worth fixing, not urgent. No real problem: return no findings.
+files_read: the paths of the changed files you actually checked (paths only); a review without them earns no verdict.
 
 Commits:
 {log}
@@ -90,6 +92,12 @@ def deny_rules(root: Path) -> list[str]:
 def is_blocking(result: dict) -> bool:
     """Decided here from the findings, not from the model's own `blocking` flag."""
     return any(f.get("severity") in ("blocker", "major") for f in result.get("findings", []))
+
+
+def conclusive(result: dict) -> bool:
+    """A verdict is only posted for a review that saw the whole diff and says which files it checked (an empty or confused reply proves nothing)."""
+    files = result.get("files_read")
+    return not result.get("_truncated") and isinstance(files, list) and any(isinstance(x, str) and x for x in files)
 
 
 def run_claude(workdir: Path, prompt: str, deny: tuple | list = (), model: str = MODEL, timeout: int = TIMEOUT_S) -> dict:
@@ -159,6 +167,7 @@ def review_with_result(head: str, base: str, root: Path, force: bool = False, ru
         git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(work), head, cwd=root)   # the reviewed commit must not run hooks
         out(f"AI review: a separate Claude session is reading {base[:10]}..{head[:10]} (read-only, clean checkout). This takes a few minutes.")
         result = runner(work, build_prompt(base, head, diff, log), deny=deny_rules(root))
+        result["_truncated"] = len(diff) > MAX_DIFF_CHARS
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             cache_file.write_text(json.dumps(result))
@@ -267,7 +276,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AI review SKIPPED: {e}. The push continues; CI checks still apply.")
         return 0
     code, result = review_with_result(head, base, root, force=a.force)
-    if a.comment and result is not None:
+    if a.comment and result is not None and not conclusive(result):
+        print("AI review: inconclusive (diff too large for a full review, or no files listed), so no verdict is posted and the PR will not auto-merge.")
+    elif a.comment and result is not None:
         branch = a.branch
         if not branch:
             try:

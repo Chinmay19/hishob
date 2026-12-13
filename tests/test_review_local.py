@@ -32,7 +32,7 @@ def repo(tmp_path):
 
 
 def ok(**over):
-    r = {"summary": "Looks fine.", "findings": []}
+    r = {"summary": "Looks fine.", "findings": [], "files_read": ["a.py"]}
     r.update(over)
     return r
 
@@ -302,3 +302,24 @@ def test_the_report_and_the_pr_comment_are_compact():
     assert rl.format_report(r, "h" * 40).count("\n") == 2                      # one header line + one line per finding
     comment = rl.render_comment(r, "h" * 40)
     assert comment.count("\n") == 3 and len(comment) < 400
+
+
+def test_truncated_or_unsubstantiated_reviews_are_not_conclusive():
+    base = {"summary": "ok", "findings": [], "files_read": ["a.py"]}
+    assert rl.conclusive(base)
+    assert not rl.conclusive({**base, "_truncated": True})
+    assert not rl.conclusive({**base, "files_read": []})
+    assert not rl.conclusive({"summary": "ok", "findings": []})
+    assert not rl.conclusive({**base, "files_read": [""]})
+    assert "files_read" in rl.SCHEMA["required"]
+
+
+def test_main_posts_no_verdict_for_an_inconclusive_review(monkeypatch, capsys):
+    posted = []
+    monkeypatch.setattr(rl, "review_with_result", lambda *a, **k: (0, {"summary": "ok", "findings": [], "files_read": [], "_truncated": False}))
+    monkeypatch.setattr(rl, "post_to_pr", lambda *a, **k: posted.append(1))
+    monkeypatch.setattr(rl, "default_base", lambda *a, **k: "b" * 40)
+    monkeypatch.setattr(rl, "git", lambda *a, **k: "x" * 40)
+    assert rl.main(["--comment", "--branch", "feat"]) == 0
+    assert posted == []
+    assert "inconclusive" in capsys.readouterr().out

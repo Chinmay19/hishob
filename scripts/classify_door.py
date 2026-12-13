@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). The owner's PRs (either door) auto-merge on green CI once the local AI review of the head commit passed; Dependabot's only if two-way.
+"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). The owner's PRs auto-merge on green CI once the local AI review of the head commit passed, unless they touch sensitive files (merged by hand); Dependabot's only if two-way.
 
 Used by .github/workflows/door.yml; the rules live in .github/door-rules.json. Standard library only.
 
@@ -53,6 +53,7 @@ def is_action_bump(f: dict, title: str, author: str, cfg: dict) -> bool:
 def classify(files: list[dict], title: str, labels: set[str], author: str, draft: bool, cfg: dict, verdict: str = "none") -> dict:
     files = flatten(files)
     reasons: list[str] = []
+    sensitive_hit = False                                      # protected path or schema/license change: always merged by hand
 
     if cfg["escalation_label"] in labels:
         reasons.append(f"labelled {cfg['escalation_label']}")
@@ -73,9 +74,11 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
             continue                                    # routine action version bump: CI proves it, git reverts it
         if any(fnmatch.fnmatch(name, pat) for pat in cfg["one_way_paths"]):
             reasons.append(f"touches protected path {name}")
+            sensitive_hit = True
         for rule in cfg["one_way_patches"]:
             if name == rule["path"] and re.search(rule["regex"], f.get("patch") or "", re.M):
                 reasons.append(f"{rule['why']} in {name}")
+                sensitive_hit = True
         if cfg["removing_tests_is_one_way"] and f.get("status") == "removed" and name.startswith("tests/"):
             reasons.append(f"deletes test file {name}")
     counted = [f for f in files if not any(fnmatch.fnmatch(f["filename"], pat) for pat in cfg.get("size_exempt_paths", []))]
@@ -85,14 +88,17 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
     if changed > cfg["max_changed_lines"]:
         reasons.append(f"large change: {changed} lines")
 
+    sensitive = sensitive_hit
     door = "one-way" if reasons else "two-way"
     trusted = author in cfg["trusted_authors"]
     # The owner's PRs (two-way or one-way) auto-merge once the local AI review of the exact head commit passed; other trusted authors
     # (Dependabot, which has no local reviewer) auto-merge only when the change is a two-way door.
-    eligible = verdict == "pass" if author in cfg.get("review_required_authors", []) else door == "two-way"
+    # Sensitive files (the gate itself, CI, privacy guard, migrations, license, deploy) are never merged on a model verdict alone.
+    eligible = (verdict == "pass" and not sensitive) if author in cfg.get("review_required_authors", []) else door == "two-way"
     return {
         "door": door,
         "reasons": sorted(set(reasons)),
+        "sensitive": sensitive,
         "auto_merge": trusted and eligible and not draft and cfg["escalation_label"] not in labels,
         "title_ok": bool(CONVENTIONAL.match(title)),
     }
@@ -112,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
                    json.loads(a.rules.read_text()), a.verdict)
     print(f"door={res['door']}")
     print(f"verdict={a.verdict}")
+    print(f"sensitive={'true' if res['sensitive'] else 'false'}")
     print(f"auto_merge={'true' if res['auto_merge'] else 'false'}")
     print(f"title_ok={'true' if res['title_ok'] else 'false'}")
     print("reasons=" + ("; ".join(res["reasons"]) or "none").replace("\n", " "))

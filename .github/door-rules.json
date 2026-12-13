@@ -1,5 +1,5 @@
 {
-  "_doc": "Which PRs are one-way doors (hard to undo: need a human approval) versus two-way doors (auto-merge once CI is green). Read from the main branch by the Door gate workflow, so a PR cannot change its own classification. Exceptions: Dependabot bumps of GitHub Actions versions (only `uses:` lines, same action, never door.yml) are two-way; docs and markdown do not count toward the size limits.",
+  "_doc": "Which PRs are one-way doors (hard to undo) versus two-way doors (easy to undo). Read from the main branch by the Door gate workflow, so a PR cannot change its own classification. Exceptions: Dependabot bumps of GitHub Actions versions (only `uses:` lines, same action, never door.yml) are two-way; docs and markdown do not count toward the size limits. Protected paths and schema/license changes are 'sensitive': the owner's PRs touching them are merged by hand even with a clean AI review.",
   "one_way_paths": [
     ".github/**",
     ".githooks/**",
@@ -12,7 +12,11 @@
     "docker-compose*",
     ".devcontainer/**",
     "deploy/**",
-    "hishob/migrations/**"
+    "hishob/migrations/**",
+    "scripts/review_local.py",
+    "scripts/ai_verdict.py",
+    "scripts/classify_door.py",
+    "release-please-config.json"
   ],
   "one_way_patches": [
     {"path": "hishob/store.py", "regex": "SCHEMA_VERSION|CREATE TABLE|ALTER TABLE|DROP (TABLE|INDEX|COLUMN)", "why": "database schema change"},

@@ -33,6 +33,8 @@ jobs:
     outputs:
       door: ${{ steps.c.outputs.door }}
       auto_merge: ${{ steps.c.outputs.auto_merge }}
+      sensitive: ${{ steps.c.outputs.sensitive }}
+      head_sha: ${{ steps.v.outputs.head_sha }}
       title_ok: ${{ steps.c.outputs.title_ok }}
       reasons: ${{ steps.c.outputs.reasons }}
     steps:
@@ -44,9 +46,11 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           OWNER: ${{ github.repository_owner }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # the event payload is a snapshot (a re-run would see an old head): ask GitHub for the live head commit
+          SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
           gh api --paginate --slurp "repos/$REPO/issues/$PR/comments" > "$RUNNER_TEMP/comments.json"
+          echo "head_sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "verdict=$(python3 scripts/ai_verdict.py --comments "$RUNNER_TEMP/comments.json" --owner "$OWNER" --sha "$SHA")" >> "$GITHUB_OUTPUT"
       - id: c
         env:
@@ -86,7 +90,8 @@ jobs:
           VERDICT: ${{ steps.v.outputs.verdict }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           OWNER: ${{ github.repository_owner }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          SHA: ${{ steps.v.outputs.head_sha }}
+          SENSITIVE: ${{ steps.c.outputs.sensitive }}
         run: |
           marker="<!-- door-gate -->"
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n1)
@@ -97,8 +102,12 @@ jobs:
           fi
           if [ "$AUTO" = "true" ]; then
             merge="Auto-merge is on: CI and the local AI review of this commit are clean, so it merges when the required checks pass. To stop it, add the label \`needs-human-approval\` or run \`gh pr merge --disable-auto\`."
+          elif [ "$SENSITIVE" = "true" ] && [ "$AUTHOR" = "$OWNER" ]; then
+            merge="**Merge by hand:** this touches sensitive files (the gate itself, CI, privacy guard, migrations, license, deploy), so it never auto-merges on an AI verdict."
           elif [ "$VERDICT" = "fail" ]; then
             merge="**Stopped:** the local AI review found blocking findings for this commit (see its comment). Fix them and push; the review re-runs before the push. Auto-merge stays off."
+          elif [ "$AUTHOR" = "$OWNER" ] && [ "$VERDICT" = "pass" ]; then
+            merge="The AI review passed, but auto-merge is off because this PR is a draft or carries the hold label."
           elif [ "$AUTHOR" = "$OWNER" ]; then
             merge="**Waiting for the local AI review of this exact commit.** Push through the pre-push hook, or run \`python3 scripts/review_local.py --comment\`. Auto-merge stays off until a non-blocking verdict for commit \`${SHA:0:10}\` is posted."
           else
@@ -139,9 +148,10 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           AUTO: ${{ needs.classify.outputs.auto_merge }}
           CLASSIFY: ${{ needs.classify.result }}
+          HEAD_SHA: ${{ needs.classify.outputs.head_sha }}
         run: |
           if [ "$CLASSIFY" = "success" ] && [ "$AUTO" = "true" ]; then
-            gh pr merge "$PR" --repo "$REPO" --auto --squash        # merges only after every required check is green
+            gh pr merge "$PR" --repo "$REPO" --auto --squash --match-head-commit "$HEAD_SHA"   # only that reviewed commit, and only after every required check is green
           else
             gh pr merge "$PR" --repo "$REPO" --disable-auto || true
           fi

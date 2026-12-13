@@ -127,13 +127,31 @@ def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog()
     assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"
 
 
-def test_the_owners_prs_auto_merge_only_with_a_passing_review_of_the_head_commit_whatever_the_door():
-    one_way, two_way = [f(".github/workflows/ci.yml")], [f("README.md")]
-    assert door(one_way)["door"] == "one-way"
-    for files in (one_way, two_way):
-        assert door(files, verdict="pass")["auto_merge"] is True            # one-way PRs too: the AI review is the gate
+def test_the_owners_prs_auto_merge_only_with_a_passing_review_of_the_head_commit():
+    big, two_way = [f("hishob/big.py", add=1500, dele=1)], [f("README.md")]       # a one-way door that is not a sensitive file
+    assert door(big)["door"] == "one-way"
+    for files in (big, two_way):
+        assert door(files, verdict="pass")["auto_merge"] is True            # the AI review is the gate
         assert door(files, verdict="fail")["auto_merge"] is False           # blocking findings: stop, fix, re-review
         assert door(files, verdict="none")["auto_merge"] is False           # no review of this exact commit yet
+
+
+@pytest.mark.parametrize("path", [
+    ".github/workflows/ci.yml", ".githooks/pre-push", "scripts/review_local.py", "scripts/ai_verdict.py", "scripts/classify_door.py",
+    "scripts/check_privacy.py", ".privacy-allow", "hishob/migrations/0003_x.sql", "LICENSE", "Dockerfile", "deploy/run.sh",
+    "release-please-config.json",
+])
+def test_sensitive_files_are_always_merged_by_hand_even_with_a_passing_review(path):
+    r = door([f(path)], verdict="pass")
+    assert r["sensitive"] is True
+    assert r["auto_merge"] is False
+
+
+def test_schema_and_license_edits_are_sensitive_too():
+    schema = f("hishob/store.py", patch="@@\n+    conn.execute('ALTER TABLE t ADD COLUMN x')")
+    assert door([schema], verdict="pass")["auto_merge"] is False
+    assert door([f("hishob/store.py", patch="@@\n+    return 1")], verdict="pass")["auto_merge"] is True
+    assert door([f("README.md")], verdict="pass")["sensitive"] is False
 
 
 def test_dependabot_has_no_local_reviewer_so_only_two_way_prs_auto_merge():

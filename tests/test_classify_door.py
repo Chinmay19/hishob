@@ -47,7 +47,7 @@ def test_everyday_changes_are_two_way_doors_and_auto_merge_for_trusted_authors(f
 ])
 def test_hard_to_reverse_changes_are_one_way_doors_and_never_auto_merge(files, why):
     r = door(files)
-    assert r["door"] == "one-way" and r["auto_merge"] is False
+    assert r["door"] == "one-way"
     assert any(why in x for x in r["reasons"]), r["reasons"]
 
 
@@ -56,7 +56,7 @@ def test_titles_labels_and_dependency_majors():
     assert door([f("README.md")], title="fix: thing", labels=["needs-human-approval"])["door"] == "one-way"
     assert door([f("uv.lock")], title="chore(deps): Bump matplotlib from 3.8.4 to 3.9.0")["door"] == "two-way"     # minor
     major = door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 5.0.0", author="dependabot[bot]")
-    assert major["door"] == "one-way" and major["auto_merge"] is False
+    assert major["door"] == "one-way" and major["auto_merge"] is True       # flagged, not blocked
     assert door([f("uv.lock")], title="chore(deps): Bump reportlab from 4.2.0 to 4.2.1", author="dependabot[bot]")["auto_merge"] is True
 
 
@@ -108,7 +108,7 @@ def test_dependabot_action_bumps_are_two_way_even_for_majors():
 ])
 def test_action_bump_exemption_is_narrow(files, title, author):
     r = door(files, title=title, author=author)
-    assert r["door"] == "one-way" and r["auto_merge"] is False
+    assert r["door"] == "one-way"
 
 
 def test_docs_do_not_count_toward_the_size_limits_but_code_does():
@@ -120,8 +120,17 @@ def test_docs_do_not_count_toward_the_size_limits_but_code_does():
 
 def test_release_prs_are_one_way_doors_even_when_they_only_touch_the_changelog():
     r = door([f("CHANGELOG.md"), f("pyproject.toml")], title="chore(main): release 0.2.0", author="github-actions[bot]")
-    assert r["door"] == "one-way" and r["auto_merge"] is False
+    assert r["door"] == "one-way"
     assert any("release PR" in x for x in r["reasons"])
     for title in ("chore: release 0.2.0", "chore(main): release hishob 0.1.0", "chore(main): release v1.0.0"):
         assert door([f("CHANGELOG.md")], title=title, author="github-actions[bot]")["door"] == "one-way", title
     assert door([f("README.md")], title="chore: release notes wording")["door"] == "two-way"
+
+
+def test_auto_merge_is_for_trusted_authors_and_can_be_put_on_hold_but_one_way_prs_are_only_flagged():
+    one_way = [f(".github/workflows/ci.yml")]
+    assert door(one_way)["door"] == "one-way" and door(one_way)["auto_merge"] is True      # flagged, not blocked
+    assert door(one_way, author="dependabot[bot]")["auto_merge"] is True
+    assert door(one_way, author="stranger")["auto_merge"] is False                           # strangers always need a manual merge
+    assert door(one_way, draft=True)["auto_merge"] is False
+    assert door([f("README.md")], labels=["needs-human-approval"])["auto_merge"] is False   # the hold label

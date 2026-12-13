@@ -108,7 +108,7 @@ Platform epic (#12).
 | ID | Story | Issue | Priority | Status |
 |---|---|---|---|---|
 | R1 | CI: privacy guard, lint, tests on 3.11 and 3.13, demo report | #39 | P1 | done |
-| R2 | Door gate: two-way PRs auto-merge, one-way PRs need a human | #40 | P1 | done |
+| R2 | Door gate (two-way auto-merge, one-way human approval) | #40 | P1 | built, then removed as too heavy for a solo project |
 | R3 | Branch protection, security scanning, project board | #41 | P1 | done |
 | R4 | Release automation and the v0.1.0 tag | #42 | P1 | open |
 | R5 | Project site on GitHub Pages | #43 | P2 | open |
@@ -195,7 +195,6 @@ annotations(txn_id, one_off INTEGER, event TEXT, note TEXT)      -- B3
 - Move the schema out of `store.py` into `hishob/finance/migrations/0001_init.sql` and add `0002_labels.sql`; a small runner (about 10 lines) applies files in order and records the version in `PRAGMA user_version`. Released migrations are never edited, only followed by a new one.
 - Tests: (1) a fresh database equals a golden schema snapshot, (2) a database created at version N-1 with rows in it upgrades to latest without losing data.
 - **A2.1 DONE:** `hishob/migrate.py` (runner) and `hishob/migrations/0001_init.sql`; the folder moves under `hishob/finance/` when the modules are split. Each migration runs in one transaction with its version bump, a newer database is refused, and `tests/golden/schema_latest.sql` pins the schema.
-- Door gate: switch the schema rule from a regex on `store.py` to the path rule `hishob/finance/migrations/**` (already listed as one-way).
 
 ## A3. Synthetic data generator (P0, S-M) — DONE
 

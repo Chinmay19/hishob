@@ -1,5 +1,3 @@
-<!-- The Door gate classifies this PR automatically: two-way doors auto-merge when CI is green, one-way doors need a human approval. Add the label `needs-human-approval` if you know this is hard to undo. -->
-
 ## What and why
 <!-- One or two sentences. Link the story/task: "Closes #123" -->
 

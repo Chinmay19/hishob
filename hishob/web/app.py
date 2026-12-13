@@ -107,8 +107,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     async def upload(request: Request):
         """One CSV per request (raw body, name in X-Filename): the page sends the dropped files one after another."""
         name = Path(unquote(request.headers.get("x-filename", ""))).name
-        if not name.lower().endswith(".csv") or name.startswith("."):
-            raise HTTPException(400, "Only .csv files are accepted.")
+        if not name.lower().endswith(".csv") or name.startswith(".") or len(name) > 150:
+            raise HTTPException(400, "Only .csv files with a reasonable name are accepted.")
         declared = request.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > MAX_UPLOAD:
             raise HTTPException(413, "File too large.")
@@ -123,7 +123,10 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             raise HTTPException(409, "No .env file with your ACCOUNT_* numbers was found; copy .env.example to .env first.")
         with tempfile.TemporaryDirectory(prefix="hishob-upload-") as tmp:
             (Path(tmp) / name).write_bytes(b"".join(chunks))
-            loaded = load_directory(Path(tmp), s.registry)
+            try:
+                loaded = load_directory(Path(tmp), s.registry)
+            except Exception:                                    # noqa: BLE001 - say nothing about the content, not even in logs
+                raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
         with Store(db_path) as store:
             results = store.import_loaded(loaded, s.registry)
             reclassify(store, classifier(s))                     # new rows get labels; manual (locked) labels stay

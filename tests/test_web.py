@@ -70,6 +70,9 @@ def test_unrecognised_file_is_reported_and_nothing_is_stored(web, tmp_path):
     junk.write_text("hello,world\n1,2\n")
     body = upload(web, junk).json()
     assert body["unrecognised"] is True and body["files"] == []
+    from hishob.store import Store
+    with Store(web.db) as s:
+        assert s.summary()[0] == 0
 
 
 @pytest.mark.parametrize("name", ["report.txt", "../../etc/passwd", ".hidden.csv", ""])
@@ -129,7 +132,20 @@ def test_missing_env_file_is_explained(demo, tmp_path):
     assert r.status_code == 409 and ".env" in json.loads(r.text)["detail"]
 
 
-def test_uploaded_file_names_are_escaped_in_the_page(web):
-    from hishob.web import app as m
-    assert "textContent" in (Path(m.__file__).parent / "static" / "imports.js").read_text()
-    assert "innerHTML" not in (Path(m.__file__).parent / "static" / "imports.js").read_text()
+def test_pages_never_echo_file_names_unescaped(web, tmp_path):
+    evil = tmp_path / "<img src=x onerror=alert(1)>.csv"
+    evil.write_bytes(a_csv(web).read_bytes())
+    r = upload(web, evil)
+    assert r.status_code == 200
+    assert "<img" not in web.client.get("/imports").text            # the files table escapes it
+    assert "&lt;img" in web.client.get("/imports").text
+    js = (Path(__file__).parent.parent / "hishob" / "web" / "static" / "imports.js").read_text()
+    assert "innerHTML" not in js                                    # and the results list uses textContent
+
+
+def test_very_long_names_and_unreadable_files_get_clean_errors(web, tmp_path, monkeypatch):
+    assert upload(web, a_csv(web), name="a" * 300 + ".csv").status_code == 400
+    import hishob.web.app as m
+    monkeypatch.setattr(m, "load_directory", lambda *a, **k: (_ for _ in ()).throw(ValueError("secret cell value 1234")))
+    r = upload(web, a_csv(web))
+    assert r.status_code == 422 and "1234" not in r.text

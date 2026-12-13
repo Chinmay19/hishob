@@ -71,7 +71,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         origin = request.headers.get("origin")
         if origin and not _host_ok(urlsplit(origin).netloc):
             return PlainTextResponse("Bad origin", status_code=403)
-        if request.method not in ("GET", "HEAD") and not hmac.compare_digest(request.headers.get("x-csrf-token", ""), token):
+        if request.method not in ("GET", "HEAD") and not hmac.compare_digest(request.headers.get("x-csrf-token", "").encode(), token.encode()):
             return PlainTextResponse("Missing or wrong CSRF token", status_code=403)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = CSP

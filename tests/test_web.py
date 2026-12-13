@@ -96,6 +96,7 @@ def test_oversized_uploads_are_refused(web, monkeypatch):
 def test_posts_need_the_csrf_token(web):
     assert upload(web, a_csv(web), token="").status_code == 403
     assert upload(web, a_csv(web), token="wrong").status_code == 403
+    assert upload(web, a_csv(web), token="tøken").status_code == 403           # non-ASCII must be a clean 403, not a crash
     assert upload(web, a_csv(web)).status_code == 200
 
 

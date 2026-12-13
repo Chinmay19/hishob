@@ -1,0 +1,28 @@
+# --- PRIVACY: nothing financial ever gets committed ---
+.env
+.env.*
+!.env.example
+csvfiles/
+data/
+demo/
+reports/
+*.pdf
+!docs/sample-report.pdf
+*.sqlite
+*.sqlite3
+*.db
+*.xls
+*.xlsx
+rules.local.toml
+sample_input.csv
+.privacy-denylist
+tests/private/
+scripts/private_*
+
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.DS_Store

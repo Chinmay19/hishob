@@ -1,0 +1,36 @@
+[project]
+name = "hishob"
+version = "0.1.0"
+description = "Local-first, privacy-first personal finance: spending reports from ABN AMRO, bunq and Amex exports"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "reportlab>=4.0",
+    "matplotlib>=3.8",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["demo", "reports", "data", "csvfiles"]
+
+[tool.ruff.lint]
+# Deliberately modest: pyflakes, pycodestyle errors, import order, likely bugs.
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["B905"]   # zip(strict=) is stylistic here: every zip pairs equal-length lists
+
+[tool.ruff.lint.per-file-ignores]
+# the generator defines small helper closures inside a loop and calls them within the same iteration
+"hishob/demo_data.py" = ["B023"]

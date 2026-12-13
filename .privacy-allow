@@ -1,0 +1,4 @@
+# Phrases that are intentionally public. They are masked before the personal denylist is applied,
+# so the same words are still blocked everywhere else. Keep this list short and exact.
+copyright (c) 2026 chinmay pathak
+github.com/chinmay19

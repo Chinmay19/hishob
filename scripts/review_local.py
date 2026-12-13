@@ -9,9 +9,14 @@ It returns structured findings; this script decides the exit code itself: 3 only
 
   python3 scripts/review_local.py            # review HEAD against origin/main
   python3 scripts/review_local.py --force    # ignore the cached result for this base+commit
+  python3 scripts/review_local.py --comment  # also post the verdict on this branch's open PR (the pre-push hook does this too)
   SKIP_AI_REVIEW=1 git push                  # skip it once (the pre-push hook honours this)
 
-If the reviewer cannot run (claude missing, timeout, git or cache problems) it warns and lets the push through: CI checks still apply.
+The verdict comment names the exact commit that was reviewed. The PR workflow auto-merges a PR only if the owner's verdict comment for the
+PR's current head commit says "no blocking findings", so a new commit needs a new review. The agent itself never touches GitHub: this script posts.
+
+If the reviewer cannot run (claude missing, timeout, git or cache problems) it warns and lets the push through, but then no verdict exists and
+nothing auto-merges: CI checks still apply.
 """
 from __future__ import annotations
 
@@ -133,13 +138,18 @@ def format_report(result: dict, head: str) -> str:
 
 def review(head: str, base: str, root: Path, force: bool = False, runner=run_claude, out=print) -> int:
     """Returns the exit code: EXIT_BLOCKING (3) only if the reviewer reported blocker/major findings. Any trouble running it lets the push through."""
+    return review_with_result(head, base, root, force, runner, out)[0]
+
+
+def review_with_result(head: str, base: str, root: Path, force: bool = False, runner=run_claude, out=print) -> tuple[int, dict | None]:
+    """Like review(), but also returns the findings (None if no review happened)."""
     tmp = None
     work = None
     try:
         mb = git("merge-base", base, head, cwd=root)                       # diff and log both start where the branch left `base`
         if not git("diff", "--name-only", mb, head, cwd=root):
             out("AI review: no changes against the base, nothing to review.")
-            return 0
+            return 0, None
         common = Path(git("rev-parse", "--git-common-dir", cwd=root))
         cache_file = (common if common.is_absolute() else root / common) / "ai-review" / f"{base[:12]}-{head}.json"
         if cache_file.exists() and not force:
@@ -151,7 +161,7 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
             else:
                 out("(cached result for this base and commit; use --force to review again)")
                 out(text)
-                return EXIT_BLOCKING if is_blocking(result) else 0
+                return (EXIT_BLOCKING if is_blocking(result) else 0), result
 
         diff = git("diff", mb, head, cwd=root)
         log = git("log", "--oneline", f"{mb}..{head}", cwd=root)
@@ -166,8 +176,8 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
         except OSError as e:                                           # a paid-for result must not be lost because the cache is unwritable
             out(f"(could not cache the result: {e})")
     except Exception as e:                                       # noqa: BLE001 - nothing here may ever block a push by crashing
-        out(f"AI review SKIPPED ({type(e).__name__}): {e}. The push continues; CI checks still apply.")
-        return 0
+        out(f"AI review SKIPPED ({type(e).__name__}): {e}. The push continues; CI checks still apply, but nothing will auto-merge without a review.")
+        return 0, None
     finally:
         if work is not None:
             subprocess.run(["git", "worktree", "remove", "--force", str(work)], cwd=root, capture_output=True)
@@ -180,7 +190,7 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
         out(f"\n(review cost about ${result['_cost_usd']:.2f})")
     if is_blocking(result):
         out("\nBlocking findings: fix them and push again, or push anyway with SKIP_AI_REVIEW=1 if you disagree.")
-    return EXIT_BLOCKING if is_blocking(result) else 0
+    return (EXIT_BLOCKING if is_blocking(result) else 0), result
 
 
 def default_base(root: Path, head: str) -> str:
@@ -192,11 +202,70 @@ def default_base(root: Path, head: str) -> str:
     raise ReviewUnavailable("no origin/main or main to compare against")
 
 
+MARKER = "ai-review-local"
+LABEL_TRIGGER = "ai-review-run"          # added and removed again after posting: the label event makes the PR workflow re-check the verdict
+
+
+def clean(text: str) -> str:
+    """Findings are model output about untrusted code: they must not be able to forge the machine-readable marker."""
+    return str(text).replace("<!--", "&lt;!--").replace("-->", "--&gt;")
+
+
+def render_comment(result: dict, head: str) -> str:
+    blocking = is_blocking(result)
+    lines = [f"<!-- {MARKER} sha={head} blocking={'true' if blocking else 'false'} -->",
+             f"## Automated local review of `{head[:10]}`: {'**blocking findings**' if blocking else 'no blocking findings'}", "",
+             clean(result["summary"]), ""]
+    findings = sorted(result["findings"], key=lambda f: ORDER[f["severity"]])
+    for f in findings:
+        where = f["file"] + (f":{f['line']}" if f.get("line") else "")
+        lines.append(f"- **{f['severity']}** `{clean(where)}`: {clean(f['issue'])}")
+        if f.get("suggestion"):
+            lines.append(f"  - Suggestion: {clean(f['suggestion'])}")
+    if not findings:
+        lines.append("_No findings._")
+    lines += ["", "<sub>A separate read-only Claude session reviewed this exact commit on the author's machine (scripts/review_local.py). "
+              "Auto-merge needs this verdict to match the PR's current head commit and to be non-blocking.</sub>"]
+    return "\n".join(lines)
+
+
+def run_gh(*args: str) -> str:
+    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout.strip()
+
+
+def post_to_pr(branch: str, head: str, result: dict, gh=run_gh, out=print) -> bool:
+    """Upsert the verdict comment on the branch's open PR. Best effort: returns False (never raises) if there is no PR or gh fails."""
+    try:
+        number = gh("pr", "list", "--head", branch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty")
+        if not number:
+            out(f"AI review: no open PR for branch {branch} yet. After opening it, run: python3 scripts/review_local.py --comment")
+            return False
+        body = render_comment(result, head)
+        login = gh("api", "user", "--jq", ".login")
+        existing = gh("api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--jq",
+                      f'.[] | select(.user.login == "{login}") | select(.body | contains("<!-- {MARKER} ")) | .id')
+        comment_id = existing.splitlines()[0] if existing else ""
+        if comment_id:
+            gh("api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/issues/comments/{comment_id}", "-f", f"body={body}")
+        else:
+            gh("api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "-f", f"body={body}")
+        gh("label", "create", LABEL_TRIGGER, "--color", "ededed", "--description", "Transient: re-runs the PR workflow after a review verdict", "--force")
+        gh("pr", "edit", number, "--add-label", LABEL_TRIGGER)
+        gh("pr", "edit", number, "--remove-label", LABEL_TRIGGER)
+        out(f"AI review: verdict posted on PR #{number}.")
+        return True
+    except Exception as e:                                       # noqa: BLE001
+        out(f"AI review: could not post the verdict ({type(e).__name__}); the review itself is unaffected.")
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--head", default="HEAD")
     ap.add_argument("--base", default=None)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--comment", action="store_true", help="post the verdict on the branch's open PR")
+    ap.add_argument("--branch", default=None, help="branch name for --comment (default: the current branch)")
     a = ap.parse_args(argv)
     if os.environ.get("SKIP_AI_REVIEW") == "1":
         print("AI review skipped (SKIP_AI_REVIEW=1).")
@@ -208,7 +277,17 @@ def main(argv: list[str] | None = None) -> int:
     except (ReviewUnavailable, subprocess.CalledProcessError, OSError) as e:
         print(f"AI review SKIPPED: {e}. The push continues; CI checks still apply.")
         return 0
-    return review(head, base, root, force=a.force)
+    code, result = review_with_result(head, base, root, force=a.force)
+    if a.comment and result is not None:
+        branch = a.branch
+        if not branch:
+            try:
+                branch = git("branch", "--show-current", cwd=root)
+            except (subprocess.CalledProcessError, OSError):
+                branch = ""
+        if branch:
+            post_to_pr(branch, head, result)
+    return code
 
 
 if __name__ == "__main__":

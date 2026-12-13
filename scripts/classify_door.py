@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). Two-way doors from trusted authors auto-merge on green CI; one-way doors wait for the maintainer to merge by hand.
+"""Label a pull request as a two-way door (easy to undo) or a one-way door (hard to undo). The owner's PRs (either door) auto-merge on green CI once the local AI review of the head commit passed; Dependabot's only if two-way.
 
 Used by .github/workflows/door.yml; the rules live in .github/door-rules.json. Standard library only.
 
@@ -50,7 +50,7 @@ def is_action_bump(f: dict, title: str, author: str, cfg: dict) -> bool:
     return before == after and bool(before)
 
 
-def classify(files: list[dict], title: str, labels: set[str], author: str, draft: bool, cfg: dict) -> dict:
+def classify(files: list[dict], title: str, labels: set[str], author: str, draft: bool, cfg: dict, verdict: str = "none") -> dict:
     files = flatten(files)
     reasons: list[str] = []
 
@@ -87,10 +87,13 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
 
     door = "one-way" if reasons else "two-way"
     trusted = author in cfg["trusted_authors"]
+    # The owner's PRs (two-way or one-way) auto-merge once the local AI review of the exact head commit passed; other trusted authors
+    # (Dependabot, which has no local reviewer) auto-merge only when the change is a two-way door.
+    eligible = verdict == "pass" if author in cfg.get("review_required_authors", []) else door == "two-way"
     return {
         "door": door,
         "reasons": sorted(set(reasons)),
-        "auto_merge": door == "two-way" and trusted and not draft and cfg["escalation_label"] not in labels,
+        "auto_merge": trusted and eligible and not draft and cfg["escalation_label"] not in labels,
         "title_ok": bool(CONVENTIONAL.match(title)),
     }
 
@@ -102,11 +105,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--labels", default="")
     ap.add_argument("--author", default="")
     ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--verdict", default="none", choices=["pass", "fail", "none"], help="result of the local AI review of the head commit")
     ap.add_argument("--rules", type=Path, default=RULES)
     a = ap.parse_args(argv)
     res = classify(json.loads(a.files.read_text()), a.title, {x for x in a.labels.split(",") if x}, a.author, a.draft,
-                   json.loads(a.rules.read_text()))
+                   json.loads(a.rules.read_text()), a.verdict)
     print(f"door={res['door']}")
+    print(f"verdict={a.verdict}")
     print(f"auto_merge={'true' if res['auto_merge'] else 'false'}")
     print(f"title_ok={'true' if res['title_ok'] else 'false'}")
     print("reasons=" + ("; ".join(res["reasons"]) or "none").replace("\n", " "))

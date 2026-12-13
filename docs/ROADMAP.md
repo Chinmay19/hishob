@@ -101,6 +101,23 @@ Finance stays first: it is the deepest feature and the other modules reuse its p
 
 ---
 
+## Platform stories (R)
+Repo, CI and release engineering. IDs are **R1-R10**; they are not priorities (priorities are the labels P0-P3). Tracked under the
+Platform epic (#12).
+
+| ID | Story | Issue | Priority | Status |
+|---|---|---|---|---|
+| R1 | CI: privacy guard, lint, tests on 3.11 and 3.13, demo report | #39 | P1 | done |
+| R2 | Door gate: two-way PRs auto-merge, one-way PRs need a human | #40 | P1 | done |
+| R3 | Branch protection, security scanning, project board | #41 | P1 | done |
+| R4 | Release automation and the v0.1.0 tag | #42 | P1 | open |
+| R5 | Project site on GitHub Pages | #43 | P2 | open |
+| R6 | Devcontainer and Codespaces demo | #44 | P2 | open |
+| R7 | CodeQL code scanning | #45 | P2 | open |
+| R8 | Claude GitHub Action (`@claude`) | #46 | P2 | open |
+| R9 | Environment stamp: dev, staging and prod databases cannot be mixed | #47 | P1 | open |
+| R10 | Public repository setup and first import | #49 | P2 | done |
+
 ## A0. Scrub the repo, then `git init` (P0, S) — DONE
 
 **Result:** personal rules moved to the gitignored `rules.local.toml`; shared files are generic; tests use synthetic data; `git init` done (no commits yet);

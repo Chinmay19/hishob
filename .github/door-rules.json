@@ -1,5 +1,5 @@
 {
-  "_doc": "Which PRs are one-way doors (hard to undo) versus two-way doors (easy to undo). Read from the main branch by the Door gate workflow, so a PR cannot change its own classification. Exceptions: Dependabot bumps of GitHub Actions versions (only `uses:` lines, same action, never door.yml) are two-way; docs and markdown do not count toward the size limits. Protected paths and schema and license changes, plus anything in `sensitive_extra_*` (dependencies), are 'sensitive': the owner's PRs touching them are merged by hand even with a clean AI review.",
+  "_doc": "Which PRs are one-way doors (hard to undo) versus two-way doors (easy to undo). Read from the main branch by the Door gate workflow, so a PR cannot change its own classification. Exceptions: Dependabot bumps of GitHub Actions versions (only `uses:` lines, same action, never door.yml) are two-way; docs and markdown do not count toward the size limits. Protected paths and schema and license changes, plus dependency files (`sensitive_extra_*`) and agent-instruction files (CLAUDE.md, .claude/**) that could steer the reviewer, are 'sensitive': the owner's PRs touching them are merged by hand even with a clean AI review.",
   "one_way_paths": [
     ".github/**",
     ".githooks/**",
@@ -16,7 +16,10 @@
     "scripts/review_local.py",
     "scripts/ai_verdict.py",
     "scripts/classify_door.py",
-    "release-please-config.json"
+    "release-please-config.json",
+    "CLAUDE.md",
+    "AGENTS.md",
+    ".claude/**"
   ],
   "one_way_patches": [
     {
@@ -31,15 +34,11 @@
     }
   ],
   "sensitive_extra_paths": [
-    "uv.lock"
+    "uv.lock",
+    "pyproject.toml",
+    "requirements*.txt"
   ],
-  "sensitive_extra_patches": [
-    {
-      "path": "pyproject.toml",
-      "regex": "^[+-]\\s*\"[A-Za-z0-9_.\\[\\]-]+\\s*(==|>=|<=|~=|!=|<|>)",
-      "why": "dependency change"
-    }
-  ],
+  "sensitive_extra_patches": [],
   "size_exempt_paths": [
     "docs/**",
     "*.md"

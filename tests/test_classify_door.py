@@ -179,7 +179,7 @@ def test_dependency_test_deletion_and_lockfile_changes_are_sensitive():
     assert door([dep], verdict="pass")["auto_merge"] is False
     assert door([f("uv.lock")], verdict="pass")["auto_merge"] is False
     assert door([f("tests/test_x.py", status="removed")], verdict="pass")["auto_merge"] is False
-    assert door([f("pyproject.toml", patch='@@\n-version = "0.1"\n+version = "0.2"')], verdict="pass")["auto_merge"] is True
+    assert door([f("pyproject.toml", patch='@@\n+  "pkg @ git+https://example.invalid/x.git",')], verdict="pass")["auto_merge"] is False   # unpinned
     assert door([f("README.md")], title="build(deps): Bump x from 1.0 to 2.0", verdict="pass")["auto_merge"] is False
 
 
@@ -188,3 +188,9 @@ def test_a_dependency_bump_by_dependabot_still_auto_merges_when_two_way():
     r = door([bump], author="dependabot[bot]", title="chore(deps): Bump reportlab from 4.0 to 4.1")
     assert r["door"] == "two-way" and r["auto_merge"] is True
     assert door([bump], verdict="pass")["auto_merge"] is False          # the owner's own dependency edits need a human
+
+
+@pytest.mark.parametrize("path", ["CLAUDE.md", "AGENTS.md", ".claude/settings.json"])
+def test_files_that_instruct_the_reviewer_are_sensitive(path):
+    r = door([f(path)], verdict="pass")
+    assert r["sensitive"] is True and r["auto_merge"] is False

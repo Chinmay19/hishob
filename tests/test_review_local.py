@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -59,7 +60,7 @@ def test_blocker_or_major_findings_block_but_minor_ones_do_not(repo):
     root, base, head = repo
     finding = {"severity": "major", "file": "a.py", "line": 1, "issue": "Wrong value.", "suggestion": "Use 1."}
     lines = []
-    assert rl.review(head, base, root, runner=lambda w, p, **k: ok(findings=[finding]), out=lines.append) == 1
+    assert rl.review(head, base, root, runner=lambda w, p, **k: ok(findings=[finding]), out=lines.append) == rl.EXIT_BLOCKING
     text = "\n".join(lines)
     assert "[major] a.py:1: Wrong value." in text and "-> Use 1." in text and "SKIP_AI_REVIEW=1" in text
     minor = {"severity": "nit", "file": "a.py", "issue": "taste"}
@@ -83,7 +84,7 @@ def test_the_result_is_cached_per_commit_and_force_reviews_again(repo):
 def test_a_cached_blocking_result_keeps_blocking(repo):
     root, base, head = repo
     rl.review(head, base, root, runner=lambda w, p, **k: ok(summary="bad", findings=[{"severity": "blocker", "file": "a.py", "issue": "leak"}]), out=lambda s: None)
-    assert rl.review(head, base, root, runner=lambda w, p, **k: pytest.fail("must not run"), out=lambda s: None) == 1
+    assert rl.review(head, base, root, runner=lambda w, p, **k: pytest.fail("must not run"), out=lambda s: None) == rl.EXIT_BLOCKING
 
 
 def test_when_the_reviewer_cannot_run_the_push_is_not_blocked(repo):
@@ -126,7 +127,7 @@ def test_the_reviewer_may_only_read_and_cannot_reach_home_or_the_real_checkout(t
         assert f"{tool}(//{str((tmp_path / 'repo').resolve()).lstrip('/')}/**)" in rules
 
 
-def test_the_claude_command_denies_paths_and_ignores_project_settings(tmp_path, monkeypatch):
+def test_the_claude_command_is_locked_down(tmp_path, monkeypatch):
     seen = {}
 
     class P:
@@ -135,14 +136,39 @@ def test_the_claude_command_denies_paths_and_ignores_project_settings(tmp_path, 
         returncode = 0
 
     def fake_run(cmd, **kw):
-        seen["cmd"] = cmd
+        seen["cmd"], seen["kw"] = cmd, kw
         return P()
     monkeypatch.setattr(rl.shutil, "which", lambda name: "/bin/claude")
     monkeypatch.setattr(rl.subprocess, "run", fake_run)
-    rl.run_claude(tmp_path, "prompt", deny=["Read(~/**)"])
+    rl.run_claude(tmp_path, "the prompt", deny=["Read(~/**)"])
     cmd = seen["cmd"]
-    assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk" and cmd[cmd.index("--setting-sources") + 1] == "user"
-    assert cmd[cmd.index("--disallowedTools") + 1] == "Read(~/**)" and cmd[cmd.index("--allowedTools") + 1] == "Read,Grep,Glob"
+    flag = lambda name: cmd[cmd.index(name) + 1]                                # noqa: E731
+    assert flag("--tools") == "Read,Grep,Glob"                                  # the whole built-in tool set, not just a pre-approval
+    assert "--strict-mcp-config" in cmd and "--mcp-config" not in cmd           # no MCP servers at all
+    assert flag("--permission-mode") == "dontAsk" and flag("--setting-sources") == "user"
+    denied = cmd[cmd.index("--disallowedTools") + 1:]
+    assert set(rl.NEVER_TOOLS) <= set(denied) and "Read(~/**)" in denied and {"Bash", "Write", "Edit"} <= set(denied)
+    assert seen["kw"]["input"] == "the prompt" and "the prompt" not in cmd      # prompt via stdin, not argv
+
+
+def test_a_cache_that_cannot_be_written_does_not_lose_a_blocking_result(repo, monkeypatch):
+    root, base, head = repo
+    blocker = ok(findings=[{"severity": "blocker", "file": "a.py", "issue": "b"}])
+    real_write = Path.write_text
+
+    def failing_write(self, *a, **k):
+        if "ai-review" in str(self):
+            raise OSError("read-only")
+        return real_write(self, *a, **k)
+    monkeypatch.setattr(Path, "write_text", failing_write)
+    lines = []
+    assert rl.review(head, base, root, runner=lambda w, p, **k: blocker, out=lines.append) == rl.EXIT_BLOCKING
+    assert any("could not cache" in ln for ln in lines)
+
+
+def test_the_pre_push_hook_blocks_only_on_exit_code_3():
+    hook = (Path(__file__).parent.parent / ".githooks" / "pre-push").read_text()
+    assert "-eq 3" in hook and "command -v python3" in hook and "|| exit 1" not in hook
 
 
 def test_blocking_is_decided_from_the_findings_not_the_models_flag(repo):
@@ -152,7 +178,7 @@ def test_blocking_is_decided_from_the_findings_not_the_models_flag(repo):
     assert rl.review(head, base, root, runner=lambda w, p, **k: nit_only, out=lambda s: None) == 0
     blocker = ok(findings=[{"severity": "blocker", "file": "a.py", "issue": "b"}])
     blocker["blocking"] = False
-    assert rl.review(head, base, root, force=True, runner=lambda w, p, **k: blocker, out=lambda s: None) == 1
+    assert rl.review(head, base, root, force=True, runner=lambda w, p, **k: blocker, out=lambda s: None) == rl.EXIT_BLOCKING
 
 
 def test_the_cache_is_keyed_by_base_and_head(repo):

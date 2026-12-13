@@ -4,7 +4,8 @@
 The reviewer is a separate headless Claude session. It shares nothing with the session that wrote the code, runs in a throw-away checkout
 of the commit being pushed, and may only Read/Grep/Glob: no shell, no writes, no hooks or project settings from the reviewed commit.
 Your home folder and the real checkout are denied by permission rules, so ignored files (csvfiles/, .env, data/) are out of its reach.
-It returns structured findings; this script decides the exit code itself: 1 only if there is a `blocker` or `major` finding.
+It returns structured findings; this script decides the exit code itself: 3 only if there is a `blocker` or `major` finding
+(1 would be a crash, which the pre-push hook deliberately does not treat as a block).
 
   python3 scripts/review_local.py            # review HEAD against origin/main
   python3 scripts/review_local.py --force    # ignore the cached result for this base+commit
@@ -25,7 +26,9 @@ from pathlib import Path
 
 MODEL = "claude-sonnet-5-5"
 TIMEOUT_S = 900
-ALLOWED_TOOLS = "Read,Grep,Glob"                     # no Bash: git can read any path (--no-index) and write files (--output)
+ALLOWED_TOOLS = "Read,Grep,Glob"                     # the ONLY built-in tools the session gets (--tools); no Bash: git can read any path and write files
+NEVER_TOOLS = ["Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task"]   # denied as well, whatever the user's settings allow
+EXIT_BLOCKING = 3                                    # distinct from 1 (crash), so the hook blocks a push only on real findings
 MAX_DIFF_CHARS = 150_000
 SCHEMA = {
     "type": "object",
@@ -93,14 +96,13 @@ def is_blocking(result: dict) -> bool:
 def run_claude(workdir: Path, prompt: str, deny: tuple | list = (), model: str = MODEL, timeout: int = TIMEOUT_S) -> dict:
     if shutil.which("claude") is None:
         raise ReviewUnavailable("the `claude` CLI is not on PATH")
-    cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
-           "--allowedTools", ALLOWED_TOOLS, "--permission-mode", "dontAsk", "--setting-sources", "user",
-           "--max-turns", "20", "--no-session-persistence"]
-    if deny:
-        cmd += ["--disallowedTools", *deny]
+    cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
+           "--tools", ALLOWED_TOOLS, "--allowedTools", ALLOWED_TOOLS, "--strict-mcp-config",
+           "--permission-mode", "dontAsk", "--setting-sources", "user", "--max-turns", "20", "--no-session-persistence",
+           "--disallowedTools", *NEVER_TOOLS, *deny]
     try:
         proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout, stdin=subprocess.DEVNULL)
+                              timeout=timeout, input=prompt)          # the prompt goes via stdin: argv has a size limit
     except subprocess.TimeoutExpired:
         raise ReviewUnavailable(f"the reviewer took longer than {timeout}s") from None
     try:
@@ -130,11 +132,12 @@ def format_report(result: dict, head: str) -> str:
 
 
 def review(head: str, base: str, root: Path, force: bool = False, runner=run_claude, out=print) -> int:
-    """Returns the exit code: 1 only if the reviewer reported blocker/major findings. Any trouble running it lets the push through."""
+    """Returns the exit code: EXIT_BLOCKING (3) only if the reviewer reported blocker/major findings. Any trouble running it lets the push through."""
     tmp = None
     work = None
     try:
-        if not git("diff", "--name-only", f"{base}...{head}", cwd=root):
+        mb = git("merge-base", base, head, cwd=root)                       # diff and log both start where the branch left `base`
+        if not git("diff", "--name-only", mb, head, cwd=root):
             out("AI review: no changes against the base, nothing to review.")
             return 0
         common = Path(git("rev-parse", "--git-common-dir", cwd=root))
@@ -148,17 +151,20 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
             else:
                 out("(cached result for this base and commit; use --force to review again)")
                 out(text)
-                return 1 if is_blocking(result) else 0
+                return EXIT_BLOCKING if is_blocking(result) else 0
 
-        diff = git("diff", f"{base}...{head}", cwd=root)
-        log = git("log", "--oneline", f"{base}..{head}", cwd=root)
+        diff = git("diff", mb, head, cwd=root)
+        log = git("log", "--oneline", f"{mb}..{head}", cwd=root)
         tmp = Path(tempfile.mkdtemp(prefix="hishob-review-"))
         work = tmp / "checkout"
         git("worktree", "add", "--detach", str(work), head, cwd=root)
         out(f"AI review: a separate Claude session is reading {base[:10]}..{head[:10]} (read-only, clean checkout). This takes a few minutes.")
         result = runner(work, build_prompt(base, head, diff, log), deny=deny_rules(root))
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps(result))
+        try:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(result))
+        except OSError as e:                                           # a paid-for result must not be lost because the cache is unwritable
+            out(f"(could not cache the result: {e})")
     except Exception as e:                                       # noqa: BLE001 - nothing here may ever block a push by crashing
         out(f"AI review SKIPPED ({type(e).__name__}): {e}. The push continues; CI checks still apply.")
         return 0
@@ -174,7 +180,7 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
         out(f"\n(review cost about ${result['_cost_usd']:.2f})")
     if is_blocking(result):
         out("\nBlocking findings: fix them and push again, or push anyway with SKIP_AI_REVIEW=1 if you disagree.")
-    return 1 if is_blocking(result) else 0
+    return EXIT_BLOCKING if is_blocking(result) else 0
 
 
 def default_base(root: Path, head: str) -> str:

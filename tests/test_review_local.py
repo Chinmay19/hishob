@@ -94,7 +94,7 @@ def test_when_the_reviewer_cannot_run_the_push_is_not_blocked(repo):
     lines = []
     assert rl.review(head, base, root, runner=broken, out=lines.append) == 0
     assert any("SKIPPED" in ln and "timeout" in ln for ln in lines)
-    assert not (root / ".git" / "ai-review" / f"{head}.json").exists()   # a failed run is not cached
+    assert not list((root / ".git" / "ai-review").glob("*.json"))        # a failed run is not cached
     assert sh(root, "worktree", "list").count("\n") == 0                 # checkout cleaned up even on failure
 
 
@@ -195,3 +195,38 @@ def test_the_prompt_contains_the_diff_and_marks_truncation():
 def test_skip_env_var_skips(monkeypatch, capsys):
     monkeypatch.setenv("SKIP_AI_REVIEW", "1")
     assert rl.main([]) == 0 and "skipped" in capsys.readouterr().out
+
+
+def test_a_malformed_result_or_odd_bytes_never_crash_or_block(repo, tmp_path, monkeypatch):
+    root, base, head = repo
+    bad = {"summary": "s", "findings": [{"severity": "catastrophic", "file": "a.py", "issue": "x"}]}
+
+    class P:
+        stdout = json.dumps({"structured_output": bad})
+        stderr = ""
+        returncode = 0
+    monkeypatch.setattr(rl.shutil, "which", lambda n: "/bin/claude")
+    monkeypatch.setattr(rl.subprocess, "run", lambda *a, **k: P())
+    with pytest.raises(rl.ReviewUnavailable, match="malformed"):
+        rl.run_claude(tmp_path, "p")
+    monkeypatch.undo()
+
+    def explode(work, prompt, **kw):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad byte")
+    lines = []
+    assert rl.review(head, base, root, runner=explode, out=lines.append) == 0
+    assert any("SKIPPED (UnicodeDecodeError)" in ln for ln in lines)
+
+
+def test_main_fails_open_outside_a_git_repository(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SKIP_AI_REVIEW", raising=False)
+    assert rl.main([]) == 0 and "SKIPPED" in capsys.readouterr().out
+
+
+def test_non_utf8_bytes_in_a_diff_do_not_break_the_git_helper(repo):
+    root, base, head = repo
+    (root / "latin.txt").write_bytes("caf\xe9\n".encode("latin-1"))
+    sh(root, "add", "-A")
+    sh(root, "commit", "-q", "-m", "latin-1 file")
+    assert "caf" in rl.git("diff", f"{base}...HEAD", cwd=root)

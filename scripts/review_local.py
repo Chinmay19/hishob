@@ -46,7 +46,8 @@ class ReviewUnavailable(Exception):
 
 
 def git(*args: str, cwd: Path | str | None = None) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace").stdout.strip()
 
 
 def build_prompt(base: str, head: str, diff: str = "", log: str = "") -> str:
@@ -98,7 +99,8 @@ def run_claude(workdir: Path, prompt: str, deny: tuple | list = (), model: str =
     if deny:
         cmd += ["--disallowedTools", *deny]
     try:
-        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise ReviewUnavailable(f"the reviewer took longer than {timeout}s") from None
     try:
@@ -108,6 +110,8 @@ def run_claude(workdir: Path, prompt: str, deny: tuple | list = (), model: str =
     result = data.get("structured_output")
     if data.get("is_error") or not isinstance(result, dict) or not isinstance(result.get("findings"), list) or "summary" not in result:
         raise ReviewUnavailable("the reviewer returned no structured result")
+    if not all(isinstance(f, dict) and f.get("severity") in ORDER and f.get("file") and f.get("issue") for f in result["findings"]):
+        raise ReviewUnavailable("the reviewer returned a malformed finding")
     result["_cost_usd"] = data.get("total_cost_usd")
     return result
 
@@ -155,8 +159,8 @@ def review(head: str, base: str, root: Path, force: bool = False, runner=run_cla
         result = runner(work, build_prompt(base, head, diff, log), deny=deny_rules(root))
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps(result))
-    except (ReviewUnavailable, subprocess.CalledProcessError, OSError) as e:
-        out(f"AI review SKIPPED: {e}. The push continues; CI checks still apply.")
+    except Exception as e:                                       # noqa: BLE001 - nothing here may ever block a push by crashing
+        out(f"AI review SKIPPED ({type(e).__name__}): {e}. The push continues; CI checks still apply.")
         return 0
     finally:
         if work is not None:
@@ -191,12 +195,12 @@ def main(argv: list[str] | None = None) -> int:
     if os.environ.get("SKIP_AI_REVIEW") == "1":
         print("AI review skipped (SKIP_AI_REVIEW=1).")
         return 0
-    root = Path(git("rev-parse", "--show-toplevel"))
-    head = git("rev-parse", a.head, cwd=root)
     try:
+        root = Path(git("rev-parse", "--show-toplevel"))
+        head = git("rev-parse", a.head, cwd=root)
         base = a.base or default_base(root, head)
-    except ReviewUnavailable as e:
-        print(f"AI review SKIPPED: {e}.")
+    except (ReviewUnavailable, subprocess.CalledProcessError, OSError) as e:
+        print(f"AI review SKIPPED: {e}. The push continues; CI checks still apply.")
         return 0
     return review(head, base, root, force=a.force)
 

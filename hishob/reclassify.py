@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from .classify import Classifier, Label
+from .models import Transaction
 from .store import Store
 
 
@@ -70,3 +71,21 @@ def reclassify(store: Store, classifier: Classifier, dry_run: bool = False) -> R
     if to_write and not dry_run:
         store.save_labels(to_write)
     return result
+
+
+def labelled_transactions(store: Store, classifier: Classifier, date_from: date | None = None,
+                          date_to: date | None = None) -> tuple[list[Transaction], int]:
+    """Transactions as the report should see them: the stored label if there is one (so manual, locked decisions count),
+    otherwise a live classification that is NOT saved. Returns (transactions, how many had no stored label)."""
+    stored = store.labels()
+    txs: list[Transaction] = []
+    unlabelled = 0
+    for txn_id, tx in store.load_with_ids(date_from, date_to):
+        sl = stored.get(txn_id)
+        if sl:
+            tx.kind, tx.category, tx.merchant = sl.label.kind, sl.label.category, sl.label.merchant
+        else:
+            classifier.classify(tx)
+            unlabelled += 1
+        txs.append(tx)
+    return txs, unlabelled

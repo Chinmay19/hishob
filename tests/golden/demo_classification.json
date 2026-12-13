@@ -1,0 +1,34 @@
+{
+  "transactions": 809,
+  "by_kind_category": {
+    "card_payment | Credit card payment": 24,
+    "income | Benefits & tax refunds": 1,
+    "income | Gifts received": 1,
+    "income | Salary": 12,
+    "investment | Investments": 12,
+    "spending | Bank & card fees": 12,
+    "spending | Dining out": 73,
+    "spending | Entertainment": 8,
+    "spending | Family transfers": 12,
+    "spending | Food delivery": 63,
+    "spending | Government & taxes": 1,
+    "spending | Groceries": 87,
+    "spending | Health & personal care": 21,
+    "spending | Housing": 12,
+    "spending | Insurance": 12,
+    "spending | Shared costs (Tikkie)": 1,
+    "spending | Shopping": 25,
+    "spending | Subscriptions": 48,
+    "spending | Transport": 40,
+    "spending | Travel": 2,
+    "spending | Uncategorised": 3,
+    "spending | Utilities": 24,
+    "transfer | Internal transfer": 315
+  },
+  "by_reason": {
+    "default": 3,
+    "own-account": 315,
+    "rule": 491
+  },
+  "needs_review": 3
+}

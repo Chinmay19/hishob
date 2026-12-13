@@ -94,7 +94,8 @@ merchant = "Some Shop"         # optional tidy name
 
 ```bash
 uv run python -m hishob import --input csvfiles --env .env     # add exports; safe to repeat, overlaps never duplicate
-uv run python -m hishob report --env .env                      # PDF from everything in the database
+uv run python -m hishob reclassify --env .env [--dry-run]       # re-label stored transactions from the current rules (manual labels are kept)
+uv run python -m hishob report --env .env                      # PDF from the stored labels
 ```
 
 The database lives in `data/hishob.db` (gitignored; override with `--db`). Money is stored as integer cents, full account numbers are never written

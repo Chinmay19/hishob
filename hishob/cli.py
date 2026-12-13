@@ -2,7 +2,8 @@
 
   python -m hishob --input DIR --env FILE [--out report.pdf]      one-shot: CSVs -> PDF (no database)
   python -m hishob import --input DIR --env FILE [--db FILE]      add exports to the SQLite store (safe to repeat)
-  python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from everything in the store
+  python -m hishob reclassify --env FILE [--db FILE] [--dry-run]  re-label stored transactions from the current rules
+  python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from the stored labels
   python -m hishob demo-data --out DIR                            synthetic exports
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from .analysis import analyse
 from .classify import Classifier, load_rules
 from .config import load_settings
 from .parsers import load_directory
+from .reclassify import labelled_transactions, reclassify
 from .report_pdf import build_pdf
 from .store import Store
 
@@ -46,8 +48,8 @@ def _rules(extra: list[Path]):
     return load_rules(rule_files + [ROOT / "rules.toml"])   # personal rules first so they win
 
 
-def _make_report(txs, files, unrecognised, unmapped, settings, rules, out: Path | None) -> int:
-    Classifier(rules, settings.registry, settings.owner_names).classify_all(txs)
+def _make_report(txs, files, unrecognised, unmapped, out: Path | None) -> int:
+    """`txs` must already carry kind / category / merchant."""
     analysis = analyse(txs, files, unrecognised, unmapped)
     out = out or ROOT / "reports" / f"spending-report-{date.today():%Y-%m-%d}.pdf"
     build_pdf(analysis, out)
@@ -55,6 +57,10 @@ def _make_report(txs, files, unrecognised, unmapped, settings, rules, out: Path 
     print(f"{len(txs)} transactions, {analysis.start} to {analysis.end}")
     print(f"Report written to {out}")
     return 0
+
+
+def _classifier(settings, extra_rules: list[Path]) -> Classifier:
+    return Classifier(_rules(extra_rules), settings.registry, settings.owner_names)
 
 
 def _add_common(ap: argparse.ArgumentParser, with_input: bool) -> None:
@@ -98,6 +104,28 @@ def cmd_import(argv: list[str]) -> int:
     return 0 if results or loaded.unrecognised else 1
 
 
+def cmd_reclassify(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="hishob reclassify", description="Re-label every stored transaction from the current rules. "
+                                 "Labels you set by hand (locked) are never changed. Transactions themselves are never modified.")
+    _add_common(ap, False)
+    ap.add_argument("--db", type=Path, default=DEFAULT_DB)
+    ap.add_argument("--rules", "-r", type=Path, action="append", default=[])
+    ap.add_argument("--dry-run", action="store_true", help="show what would change without saving")
+    args = ap.parse_args(argv)
+    if not args.db.is_file():
+        print(f"No database at {args.db}. Run:  python -m hishob import --input <folder> --env <file>", file=sys.stderr)
+        return 2
+    settings = _load_env(args.env)
+    if settings is None:
+        return 2
+    with Store(args.db) as store:
+        result = reclassify(store, _classifier(settings, args.rules), dry_run=args.dry_run)
+    print(f"{result.total} transactions" + (" (dry run, nothing saved)" if args.dry_run else ""))
+    for line in result.describe():                      # aggregate-only: counts and category names, never descriptions
+        print(f"  {line}")
+    return 0
+
+
 def cmd_report(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="hishob report", description="Build the PDF from everything in the local database.")
     _add_common(ap, False)
@@ -114,12 +142,14 @@ def cmd_report(argv: list[str]) -> int:
     if settings is None:
         return 2
     with Store(args.db) as store:
-        txs = store.load_transactions(args.date_from, args.date_to)
+        txs, unlabelled = labelled_transactions(store, _classifier(settings, args.rules), args.date_from, args.date_to)
         files, unmapped = store.files(), store.unmapped_accounts()
     if not txs:
         print("No transactions in the database for that date range.", file=sys.stderr)
         return 1
-    return _make_report(txs, files, [], unmapped, settings, _rules(args.rules), args.out)
+    if unlabelled:
+        print(f"  {unlabelled} transactions have no stored label yet and were classified on the fly; run `reclassify` to save them.")
+    return _make_report(txs, files, [], unmapped, args.out)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -129,6 +159,8 @@ def main(argv: list[str] | None = None) -> int:
         return demo_main(argv[1:])
     if argv and argv[0] == "import":
         return cmd_import(argv[1:])
+    if argv and argv[0] == "reclassify":
+        return cmd_reclassify(argv[1:])
     if argv and argv[0] == "report":
         return cmd_report(argv[1:])
 
@@ -158,4 +190,5 @@ def main(argv: list[str] | None = None) -> int:
     for f in loaded.files:
         print(f"  read {f.name}: {f.source}, {f.rows} rows")
     _print_load(loaded)
-    return _make_report(txs, loaded.files, loaded.unrecognised, loaded.unmapped_accounts, settings, _rules(args.rules), args.out)
+    _classifier(settings, args.rules).classify_all(txs)
+    return _make_report(txs, loaded.files, loaded.unrecognised, loaded.unmapped_accounts, args.out)

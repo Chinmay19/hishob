@@ -194,3 +194,13 @@ def test_a_dependency_bump_by_dependabot_still_auto_merges_when_two_way():
 def test_files_that_instruct_the_reviewer_are_sensitive(path):
     r = door([f(path)], verdict="pass")
     assert r["sensitive"] is True and r["auto_merge"] is False
+
+
+@pytest.mark.parametrize("path", ["docs/CLAUDE.md", "sub/dir/AGENTS.md", "pkg/.claude/settings.json"])
+def test_nested_reviewer_instruction_files_are_sensitive(path):
+    assert door([f(path)], verdict="pass")["auto_merge"] is False
+
+
+def test_a_missing_patch_on_a_schema_or_license_file_is_treated_as_sensitive():
+    huge = f("hishob/store.py", patch=None)           # GitHub omits `patch` for very large diffs
+    assert door([huge], verdict="pass")["auto_merge"] is False

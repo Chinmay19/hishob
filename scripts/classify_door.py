@@ -78,7 +78,7 @@ def classify(files: list[dict], title: str, labels: set[str], author: str, draft
                 reasons.append(f"touches protected path {old_or_new}")
                 sensitive_hit = True
         for rule in cfg["one_way_patches"]:
-            if name == rule["path"] and re.search(rule["regex"], f.get("patch") or "", re.M):
+            if name == rule["path"] and (not f.get("patch") or re.search(rule["regex"], f["patch"], re.M)):      # GitHub omits the patch of huge diffs: assume the worst
                 reasons.append(f"{rule['why']} in {name}")
                 sensitive_hit = True
         if cfg["removing_tests_is_one_way"] and f.get("status") == "removed" and name.startswith("tests/"):

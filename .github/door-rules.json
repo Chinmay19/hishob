@@ -19,7 +19,10 @@
     "release-please-config.json",
     "CLAUDE.md",
     "AGENTS.md",
-    ".claude/**"
+    ".claude/**",
+    "*/CLAUDE.md",
+    "*/AGENTS.md",
+    "*/.claude/*"
   ],
   "one_way_patches": [
     {

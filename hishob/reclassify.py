@@ -1,0 +1,72 @@
+"""Recompute labels from the current rules, show what moved, and never touch a label a human locked."""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date
+
+from .classify import Classifier, Label
+from .store import Store
+
+
+@dataclass
+class Change:
+    txn_id: int
+    date: date
+    merchant: str
+    old: Label | None          # None = the transaction had no label yet
+    new: Label
+
+
+@dataclass
+class Reclassification:
+    total: int = 0
+    unchanged: int = 0
+    locked: int = 0                                    # skipped on purpose: a human decided these
+    changes: list[Change] = field(default_factory=list)
+
+    @property
+    def added(self) -> int:
+        return sum(1 for c in self.changes if c.old is None)
+
+    @property
+    def moved(self) -> Counter:
+        """(old category, new category) -> how many transactions, for labels that already existed."""
+        return Counter((c.old.category, c.new.category) for c in self.changes if c.old and c.old.category != c.new.category)
+
+    def describe(self) -> list[str]:
+        lines = []
+        if self.added:
+            lines.append(f"{self.added} new labels")
+        for (old, new), n in self.moved.most_common():
+            lines.append(f"{n} transaction{'s' if n != 1 else ''} moved from {old} to {new}")
+        other = sum(1 for c in self.changes if c.old and c.old.category == c.new.category)
+        if other:
+            lines.append(f"{other} relabelled within the same category (merchant, reason or confidence)")
+        if self.locked:
+            lines.append(f"{self.locked} locked labels left alone")
+        if not lines:
+            lines.append("nothing changed")
+        return lines
+
+
+def reclassify(store: Store, classifier: Classifier, dry_run: bool = False) -> Reclassification:
+    """Label every transaction with the classifier. Existing unlocked labels are refreshed, locked ones are skipped."""
+    result = Reclassification()
+    existing = store.labels()
+    to_write: list[tuple[int, Label]] = []
+    for txn_id, tx in store.load_with_ids():
+        result.total += 1
+        old = existing.get(txn_id)
+        if old and old.locked:
+            result.locked += 1
+            continue
+        new = classifier.label(tx)
+        if old and old.label == new:
+            result.unchanged += 1
+            continue
+        result.changes.append(Change(txn_id, tx.date, new.merchant, old.label if old else None, new))
+        to_write.append((txn_id, new))
+    if to_write and not dry_run:
+        store.save_labels(to_write)
+    return result

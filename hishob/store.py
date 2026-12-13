@@ -24,6 +24,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .accounts import AccountRegistry, account_key, normalize
+from .classify import Label
 from .migrate import latest_version, migrate
 from .models import Transaction
 from .parsers import FileInfo, LoadResult
@@ -56,6 +57,12 @@ def _load_secret(path: Path) -> bytes:
     with os.fdopen(fd, "w") as f:
         f.write(key.hex())
     return key
+
+
+@dataclass(frozen=True)
+class StoredLabel:
+    label: Label
+    locked: bool
 
 
 @dataclass
@@ -157,17 +164,52 @@ class Store:
         return [self.import_file(f.name, f.sha256, f.source, by_file.get(f.name, []), registry) for f in loaded.files]
 
     # --------------------------------------------------------------- read
-    def load_transactions(self, date_from: date | None = None, date_to: date | None = None) -> list[Transaction]:
+    @staticmethod
+    def _tx_from_row(r: sqlite3.Row) -> Transaction:
+        return Transaction(
+            date=date.fromisoformat(r["date"]), amount=from_cents(r["amount_cents"]), account=r["account"],
+            source=r["source"], counterparty_name=r["counterparty_name"], counterparty_account="",
+            description=r["description"], txn_type=r["txn_type"], source_file=r["filename"], ref=r["ref"],
+            counterparty_own=r["counterparty_own"])
+
+    def load_with_ids(self, date_from: date | None = None, date_to: date | None = None) -> list[tuple[int, Transaction]]:
         sql = ("SELECT t.*, i.filename FROM transactions t JOIN imports i ON i.id = t.import_id "
                "WHERE (? IS NULL OR t.date >= ?) AND (? IS NULL OR t.date <= ?) ORDER BY t.date, t.id")
         lo = date_from.isoformat() if date_from else None
         hi = date_to.isoformat() if date_to else None
-        return [Transaction(
-            date=date.fromisoformat(r["date"]), amount=from_cents(r["amount_cents"]), account=r["account"],
-            source=r["source"], counterparty_name=r["counterparty_name"], counterparty_account="",
-            description=r["description"], txn_type=r["txn_type"], source_file=r["filename"], ref=r["ref"],
-            counterparty_own=r["counterparty_own"],
-        ) for r in self.conn.execute(sql, (lo, lo, hi, hi))]
+        return [(r["id"], self._tx_from_row(r)) for r in self.conn.execute(sql, (lo, lo, hi, hi))]
+
+    def load_transactions(self, date_from: date | None = None, date_to: date | None = None) -> list[Transaction]:
+        return [tx for _, tx in self.load_with_ids(date_from, date_to)]
+
+    # ------------------------------------------------------------ labels
+    def labels(self) -> dict[int, "StoredLabel"]:
+        return {r["txn_id"]: StoredLabel(Label(r["kind"], r["category"], r["merchant"], r["reason"], r["confidence"]), bool(r["locked"]))
+                for r in self.conn.execute("SELECT * FROM labels")}
+
+    def save_labels(self, items: list[tuple[int, Label]]) -> None:
+        """Insert or update labels. A locked label is never overwritten, even if a caller asks (the SQL guards it too)."""
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self.conn:
+            self.conn.executemany(
+                "INSERT INTO labels(txn_id, kind, category, merchant, reason, confidence, locked, updated_at) VALUES (?,?,?,?,?,?,0,?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET kind=excluded.kind, category=excluded.category, merchant=excluded.merchant, "
+                "reason=excluded.reason, confidence=excluded.confidence, updated_at=excluded.updated_at WHERE labels.locked = 0",
+                [(i, lab.kind, lab.category, lab.merchant, lab.reason, lab.confidence, now) for i, lab in items])
+
+    def set_manual_label(self, txn_id: int, kind: str, category: str, merchant: str = "") -> None:
+        """A human decision: confidence 1.0 and locked, so reclassify never changes it."""
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO labels(txn_id, kind, category, merchant, reason, confidence, locked, updated_at) VALUES (?,?,?,?, 'manual', 1.0, 1, ?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET kind=excluded.kind, category=excluded.category, merchant=excluded.merchant, "
+                "reason='manual', confidence=1.0, locked=1, updated_at=excluded.updated_at",
+                (txn_id, kind, category, merchant, now))
+
+    def unlock_label(self, txn_id: int) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE labels SET locked = 0 WHERE txn_id = ?", (txn_id,))
 
     def files(self) -> list[FileInfo]:
         return [FileInfo(r["filename"], r["source"], r["rows"], r["sha256"])

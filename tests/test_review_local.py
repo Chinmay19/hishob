@@ -53,7 +53,7 @@ def test_clean_review_passes_and_runs_in_a_throwaway_checkout_of_the_head_commit
     assert head[:10] in seen["prompt"] and base[:10] in seen["prompt"] and "-x = 1" in seen["prompt"]
     assert not seen["work"].exists()                                   # checkout removed afterwards
     assert sh(root, "worktree", "list").count("\n") == 0                            # and unregistered
-    assert any("no blocking findings" in ln for ln in lines)
+    assert any("ok." in ln for ln in lines)
 
 
 def test_blocker_or_major_findings_block_but_minor_ones_do_not(repo):
@@ -62,7 +62,7 @@ def test_blocker_or_major_findings_block_but_minor_ones_do_not(repo):
     lines = []
     assert rl.review(head, base, root, runner=lambda w, p, **k: ok(findings=[finding]), out=lines.append) == rl.EXIT_BLOCKING
     text = "\n".join(lines)
-    assert "[major] a.py:1: Wrong value." in text and "-> Use 1." in text and "SKIP_AI_REVIEW=1" in text
+    assert "[major] a.py:1: Wrong value. -> Use 1." in text and "SKIP_AI_REVIEW=1" in text
     minor = {"severity": "nit", "file": "a.py", "issue": "taste"}
     assert rl.review(head, base, root, force=True, runner=lambda w, p, **k: ok(findings=[minor]), out=lambda s: None) == 0
 
@@ -115,7 +115,7 @@ def test_report_lists_the_worst_findings_first():
         {"severity": "minor", "file": "m.py", "issue": "m"}])
     text = rl.format_report(r, "abcdef1234567")
     assert text.index("[blocker]") < text.index("[minor]") < text.index("[nit]")
-    assert "AI review of abcdef1234: BLOCKING FINDINGS" in text
+    assert "AI review of abcdef1234: BLOCKING" in text
 
 
 def test_the_reviewer_may_only_read_and_cannot_reach_home_or_the_real_checkout(tmp_path):
@@ -285,3 +285,20 @@ def test_the_pre_push_hook_really_blocks_only_on_exit_code_3(tmp_path):
         r = subprocess.run(["bash", str(hook)], cwd=root, input=stdin, text=True, capture_output=True,
                            env={**os.environ, "SKIP_AI_REVIEW": ""})
         assert (r.returncode == 0) is pushes, (code, r.returncode, r.stderr)
+
+
+def test_the_reviewer_is_told_to_be_terse_and_the_schema_enforces_it():
+    prompt = rl.build_prompt("b" * 40, "h" * 40)
+    assert "TERSE" in prompt and "at most 5 findings" in prompt and "no nits" in prompt
+    props = rl.SCHEMA["properties"]
+    assert props["findings"]["maxItems"] == 5 and props["summary"]["maxLength"] <= 160
+    item = props["findings"]["items"]["properties"]
+    assert item["issue"]["maxLength"] <= 160 and "nit" not in item["severity"]["enum"]
+
+
+def test_the_report_and_the_pr_comment_are_compact():
+    r = {"summary": "One bug.", "findings": [{"severity": "major", "file": "a.py", "line": 3, "issue": "Off by one.", "suggestion": "Use <="},
+                                              {"severity": "minor", "file": "b.py", "issue": "Odd name."}]}
+    assert rl.format_report(r, "h" * 40).count("\n") == 2                      # one header line + one line per finding
+    comment = rl.render_comment(r, "h" * 40)
+    assert comment.count("\n") == 3 and len(comment) < 400

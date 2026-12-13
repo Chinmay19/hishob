@@ -11,6 +11,27 @@ from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transa
 
 VALID_KINDS = {SPENDING, INCOME, INVESTMENT, CARD_PAYMENT, TRANSFER}
 
+# How sure the classifier is. Below REVIEW_BELOW a transaction belongs in the review queue.
+CONF_OWN_ACCOUNT = 1.0      # counterparty is one of your own configured accounts
+CONF_RULE = 0.9             # a named rule matched
+CONF_OWNER_NAME = 0.7       # transfer to someone with your own name (account not configured)
+CONF_DEFAULT = 0.0          # nothing matched: Uncategorised / Other income
+REVIEW_BELOW = 0.6
+
+
+@dataclass(frozen=True)
+class Label:
+    """The classifier's decision for one transaction, and why."""
+    kind: str
+    category: str
+    merchant: str
+    reason: str            # 'own-account', 'rule:<ref>', 'owner-name' or 'default'
+    confidence: float
+
+    @property
+    def needs_review(self) -> bool:
+        return self.confidence < REVIEW_BELOW
+
 
 @dataclass
 class Rule:
@@ -21,6 +42,7 @@ class Rule:
     direction: str = ""          # "in" | "out" | ""
     sources: tuple[str, ...] = ()
     origin: str = ""
+    ref: str = ""                # stable name used in a label's reason: "rules.toml:12", later the database id
 
     def applies(self, tx: Transaction, full_text: str) -> bool:
         if self.direction == "in" and tx.amount <= 0:
@@ -32,7 +54,7 @@ class Rule:
         return any(p.search(full_text) for p in self.patterns)
 
 
-def _compile(entry: dict, origin: str) -> Rule:
+def _compile(entry: dict, origin: str, ref: str = "") -> Rule:
     pats: list[re.Pattern] = []
     for s in entry.get("match", []):
         pats.append(re.compile(re.escape(s), re.I))
@@ -46,14 +68,14 @@ def _compile(entry: dict, origin: str) -> Rule:
     if kind not in VALID_KINDS:
         raise ValueError(f"{origin}: unknown kind {kind!r}")
     return Rule(pats, entry["category"], entry.get("merchant", ""), kind,
-                entry.get("direction", ""), tuple(entry.get("sources", ())), origin)
+                entry.get("direction", ""), tuple(entry.get("sources", ())), origin, ref or origin)
 
 
 def load_rules(paths: list[Path]) -> list[Rule]:
     rules: list[Rule] = []
     for p in paths:
         data = tomllib.loads(p.read_text(encoding="utf-8"))
-        rules.extend(_compile(e, p.name) for e in data.get("rule", []))
+        rules.extend(_compile(e, p.name, f"{p.name}:{i}") for i, e in enumerate(data.get("rule", []), start=1))
     return rules
 
 
@@ -90,33 +112,37 @@ class Classifier:
     def __post_init__(self):
         self._owners = {_norm_name(n) for n in self.owner_names if _norm_name(n)}
 
-    def classify(self, tx: Transaction) -> None:
-        tx.counterparty_own = self.registry.resolve(tx.counterparty_account) or tx.counterparty_own
+    def label(self, tx: Transaction) -> Label:
+        """Pure decision: the same transaction always gets the same label, and `tx` is not modified."""
+        own = self.registry.resolve(tx.counterparty_account) or tx.counterparty_own
         full_text = f"{tx.counterparty_name} {tx.description}".upper()
 
         # 1. counterparty is one of your own accounts -> internal move
-        if tx.counterparty_own and tx.counterparty_own != tx.account:
-            return self._set(tx, TRANSFER, "Internal transfer", f"{tx.account} ⇄ {tx.counterparty_own}")
+        if own and own != tx.account:
+            return Label(TRANSFER, "Internal transfer", f"{tx.account} ⇄ {own}", "own-account", CONF_OWN_ACCOUNT)
 
         # 2. explicit rules (local rules first, then defaults)
         for rule in self.rules:
             if rule.applies(tx, full_text):
                 merchant = rule.merchant or _fallback_merchant(tx)
-                return self._set(tx, rule.kind, rule.category, merchant)
+                return Label(rule.kind, rule.category, merchant, f"rule:{rule.ref or rule.origin}", CONF_RULE)
 
         # 3. transfer to someone with your own name (account not listed in .env)
         if tx.source != "amex" and _norm_name(tx.counterparty_name) in self._owners:
-            return self._set(tx, TRANSFER, "Internal transfer", tx.counterparty_name)
+            return Label(TRANSFER, "Internal transfer", tx.counterparty_name, "owner-name", CONF_OWNER_NAME)
 
         # 4. defaults
         merchant = _fallback_merchant(tx)
         if tx.amount < 0 or tx.source == "amex":
-            return self._set(tx, SPENDING, "Uncategorised", merchant)
-        return self._set(tx, INCOME, "Other income", merchant)
+            return Label(SPENDING, "Uncategorised", merchant, "default", CONF_DEFAULT)
+        return Label(INCOME, "Other income", merchant, "default", CONF_DEFAULT)
 
-    @staticmethod
-    def _set(tx: Transaction, kind: str, category: str, merchant: str) -> None:
-        tx.kind, tx.category, tx.merchant = kind, category, merchant
+    def classify(self, tx: Transaction) -> Label:
+        """Label the transaction and copy the result onto it (the report pipeline reads tx.kind / category / merchant)."""
+        tx.counterparty_own = self.registry.resolve(tx.counterparty_account) or tx.counterparty_own
+        lab = self.label(tx)
+        tx.kind, tx.category, tx.merchant = lab.kind, lab.category, lab.merchant
+        return lab
 
     def classify_all(self, txs: list[Transaction]) -> None:
         for tx in txs:

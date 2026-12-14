@@ -173,3 +173,37 @@ def test_income_rules_only_take_money_in_but_spending_rules_also_net_off_refunds
     inc = next(i for i, sl in s.labels().items() if sl.label.kind == "income" and dict(s.load_with_ids())[i].counterparty_name.strip())
     b = apply(s, make, Correction("merchant", "Side income", [inc], new_kind="income"))
     assert s.conn.execute("SELECT direction FROM rules WHERE id=?", (b.rule_id,)).fetchone()[0] == "in"
+
+
+def test_a_rule_that_cannot_relabel_the_clicked_transaction_is_refused_and_rolled_back(s, make):
+    own = next(i for i, sl in s.labels().items() if sl.label.reason == "own-account" and dict(s.load_with_ids())[i].counterparty_name.strip())
+    snapshot = s.labels()
+    with pytest.raises(CorrectionError, match="Only this transaction"):
+        apply(s, make, Correction("merchant", "Weekly shop", [own]))
+    assert s.user_rules() == [] and s.labels() == snapshot
+
+
+def test_rules_need_exactly_one_starting_transaction_and_this_scope_is_all_or_nothing(s, make, monkeypatch):
+    ids = pick(s, "Groceries")
+    with pytest.raises(CorrectionError, match="exactly one"):
+        preview(s, make, Correction("contains", "X", ids[:2], text="abc"))
+    snapshot = s.labels()
+    real, calls = s.set_manual_label, []
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("boom")
+        return real(*a, **k)
+    monkeypatch.setattr(s, "set_manual_label", flaky)
+    with pytest.raises(RuntimeError):
+        apply(s, make, Correction("this", "Hobby", ids[:3]))
+    assert s.labels() == snapshot
+
+
+def test_undo_also_fixes_labels_a_later_import_gave_to_the_rule(s, make):
+    ids = pick(s, "Groceries")
+    a = apply(s, make, Correction("merchant", "Weekly shop", [ids[0]]))
+    late = next(i for i, sl in s.labels().items() if sl.label.category == "Dining out")        # pretend a new import matched the rule
+    s.save_labels([(late, type(s.labels()[late].label)("spending", "Weekly shop", "x", f"rule:user:{a.rule_id}", 0.9))])
+    undo(s, make, a)
+    assert cat_of(s, late) == "Dining out"

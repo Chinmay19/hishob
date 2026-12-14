@@ -87,9 +87,9 @@ def _resolve(store: Store, c: Correction):
         raise CorrectionError("Unknown transaction.")
     chosen = [(i, by_id[i]) for i in c.txn_ids]
     match = None
+    if c.scope in ("merchant", "contains") and len(chosen) != 1:
+        raise CorrectionError("A rule starts from exactly one transaction.")
     if c.scope == "merchant":
-        if len(chosen) != 1:
-            raise CorrectionError("A merchant rule starts from one transaction.")
         name = chosen[0][1].counterparty_name.strip()
         if not name:
             raise CorrectionError("This transaction has no counterparty name to match; use 'only this' or 'contains'.")
@@ -162,11 +162,15 @@ def apply(store: Store, make_classifier, c: Correction) -> Applied:
     if match is None:
         restores = [(i, before.get(i)) for i, _ in chosen]
         moved = Counter()
-        for i, tx in chosen:
-            old = before.get(i)
-            merchant = old.label.merchant if old else (tx.merchant or tx.counterparty_name)
-            store.set_manual_label(i, kind, category, merchant)
-            moved[old.label.category if old else "(no label)"] += 1
+        try:
+            for i, tx in chosen:
+                old = before.get(i)
+                merchant = old.label.merchant if old else (tx.merchant or tx.counterparty_name)
+                store.set_manual_label(i, kind, category, merchant)
+                moved[old.label.category if old else "(no label)"] += 1
+        except Exception:
+            undo(store, make_classifier, Applied([], restores))      # all or nothing
+            raise
         return Applied([f"{n} transaction{'s' if n != 1 else ''} moved from {old} to {category}" for old, n in moved.most_common()], restores)
 
     clicked = chosen[0][0]
@@ -180,6 +184,10 @@ def apply(store: Store, make_classifier, c: Correction) -> Applied:
     except Exception:
         undo(store, make_classifier, Applied([], restores, rule_id))        # leave no half-applied change behind
         raise
+    now = store.labels().get(clicked)
+    if not now or now.label.reason != f"rule:user:{rule_id}":
+        undo(store, make_classifier, Applied([], restores, rule_id))
+        raise CorrectionError("A rule cannot change this transaction (for example an internal move between your own accounts). Use 'Only this transaction'.")
     seen = {i for i, _ in restores}
     restores += [(ch.txn_id, StoredLabel(ch.old, False) if ch.old else None) for ch in result.changes if ch.txn_id not in seen]
     lines = [ln for ln in result.describe() if "locked labels" not in ln]
@@ -191,6 +199,8 @@ def undo(store: Store, make_classifier, applied: Applied) -> None:
         store.delete_rule(applied.rule_id)
     for txn_id, prev in applied.restores:
         store.restore_label(txn_id, prev)
+    if applied.rule_id is not None:           # rows a later import gave to the rule must not keep pointing at it
+        reclassify(store, make_classifier([]), only_reason=f"rule:user:{applied.rule_id}")
 
 
 def delete_rule(store: Store, make_classifier, rule_id: int) -> list[str]:

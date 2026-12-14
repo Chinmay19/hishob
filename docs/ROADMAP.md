@@ -83,6 +83,7 @@ A purely on-device splitter would be more private for friends but could never li
 | C3 | Chat v1: deterministic question answering | P2 | M | A2, C1 |
 | C4 | Chat v2: optional local LLM as a question translator | P2 | M | C3 |
 | C5 | Anomaly & subscription-change alerts | P2 | S-M | B3 |
+| C6 | Dashboard and app visual design refresh (design system, charts, responsive, screenshots) | P2 | M | A4, B1 |
 | D1 | GitHub readiness (README, CI, screenshots, licence, secret scanning) | P2 | S-M | A0, A3 |
 | E1 | Docker + auth + encryption at rest + hosting | P3 | L | local app stable |
 | E2 | Email ingestion (forward CSVs to a mailbox) | P3 | M | E1 |

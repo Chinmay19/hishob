@@ -224,3 +224,62 @@ def test_demo_mode_refuses_uploads_and_hides_the_drop_zone(demo, tmp_path):
     from hishob.store import Store
     with Store(tmp_path / "d.db") as store:
         assert store.summary()[0] == 0                              # nothing was stored
+
+
+def import_all(web):
+    for p in sorted(web.demo.dir.glob("*.csv")):
+        assert upload(web, p).status_code == 200
+
+
+def test_dashboard_categories_link_to_their_transaction_table(web):
+    import_all(web)
+    dash = web.client.get("/").text
+    assert 'href="/category/Groceries"' in dash and 'href="/category/Bank%20%26%20card%20fees"' in dash
+    assert web.client.get("/category/Bank%20%26%20card%20fees").status_code == 200
+
+
+def test_category_page_lists_every_transaction_of_that_category_with_why(web):
+    import_all(web)
+    from hishob.store import Store
+    with Store(web.db) as s:
+        want = [lab for lab in s.labels().values() if lab.label.category == "Groceries"]
+    page = web.client.get("/category/Groceries").text
+    assert f"{len(want)} transactions" in page
+    assert "rule:" in page and "<th>Why</th>" in page
+
+
+def test_category_filters_by_month_account_and_search_and_pages(web):
+    import_all(web)
+    full = web.client.get("/category/Groceries").text
+    month = full.split('<option value="')[1].split('"')[0] or full.split('<option value="')[2].split('"')[0]
+    n_all = int(full.split("<small>")[1].split(" transaction")[0])
+    in_month = web.client.get("/category/Groceries", params={"month": month}).text
+    assert 0 < int(in_month.split("<small>")[1].split(" transaction")[0]) < n_all
+    assert "No transactions match" in web.client.get("/category/Groceries", params={"q": "zzzz-nothing-matches"}).text
+    assert "No transactions match" in web.client.get("/category/Groceries", params={"account": "NO_SUCH"}).text
+    assert "Page 1 of" in web.client.get("/category/Dining out").text                  # more than one page of 50
+    assert "Page 2 of" in web.client.get("/category/Dining out", params={"page_no": 2}).text
+    assert "Page 2 of" in web.client.get("/category/Dining out", params={"page_no": 999}).text   # clamped, not an error
+
+
+def test_unknown_category_is_404_and_names_are_escaped(web):
+    import_all(web)
+    assert web.client.get("/category/Nope").status_code == 404
+    r = web.client.get("/category/<script>alert(1)</script>")
+    assert r.status_code == 404 and "<script>alert" not in r.text
+
+
+def test_manual_labels_show_as_set_by_you(web):
+    import_all(web)
+    from hishob.store import Store
+    with Store(web.db) as s:
+        labels = s.labels()
+        txn_id = max((i for i, t in s.load_with_ids() if labels[i].label.category == "Groceries"), key=lambda i: (dict(s.load_with_ids())[i].date, i))   # newest: page 1
+        s.set_manual_label(txn_id, "spending", "Groceries", "Hand picked shop")
+    page = web.client.get("/category/Groceries").text
+    assert "set by you" in page and "Hand picked shop" in page
+
+
+def test_money_with_cents():
+    from hishob.web.app import eur2
+    assert [eur2(1234.5), eur2(-0.004), eur2(-35)] == ["€1,234.50", "€0.00", "-€35.00"]

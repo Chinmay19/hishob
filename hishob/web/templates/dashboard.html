@@ -18,7 +18,7 @@
   <table class="bars">
     {% for name, value in top %}
     <tr>
-      <th scope="row">{{ name }}</th>
+      <th scope="row"><a href="/category/{{ name|urlencode }}">{{ name }}</a></th>
       <td class="bar"><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect height="10" rx="2" width="{{ [(value / biggest * 100)|round(1), 0.5]|max }}"/></svg></td>
       <td class="num">{{ value|eur }}</td>
     </tr>

@@ -94,6 +94,8 @@ merchant = "Some Shop"         # optional tidy name
 
 ```bash
 uv run python -m hishob import --input csvfiles --env .env     # add exports; safe to repeat, overlaps never duplicate
+uv run python -m hishob serve --demo                           # try the web app on synthetic data first (nothing of yours is used)
+uv run python -m hishob serve --env .env                       # local web app at http://127.0.0.1:8000: drop CSVs, see the dashboard
 uv run python -m hishob reclassify --env .env [--dry-run]       # re-label stored transactions from the current rules (manual labels are kept)
 uv run python -m hishob report --env .env                      # PDF from the stored labels
 ```

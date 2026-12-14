@@ -1,0 +1,226 @@
+"""A4: the local web app. Synthetic data only; the app is driven through FastAPI's test client."""
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from hishob.web.app import MAX_UPLOAD, create_app
+
+HOST = "http://127.0.0.1:8000"
+
+
+@pytest.fixture
+def web(demo, tmp_path):
+    app = create_app(tmp_path / "w.db", demo.dir / "demo.env", rules=lambda: demo.rules)
+    client = TestClient(app, base_url=HOST)
+    token = client.get("/imports").text.split('name="csrf-token" content="')[1].split('"')[0]
+    return SimpleNamespace(client=client, token=token, demo=demo, db=tmp_path / "w.db")
+
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def upload(web, path: Path, name=None, token=None, **headers):
+    h = {"X-CSRF-Token": web.token if token is None else token, "X-Filename": path.name if name is None else name, "Content-Type": "text/csv", **headers}
+    return web.client.post("/imports/upload", content=path.read_bytes(), headers=h)
+
+
+def a_csv(web) -> Path:
+    return sorted(web.demo.dir.glob("*.csv"))[0]
+
+
+def test_empty_database_pages_render(web):
+    assert "No transactions yet" in web.client.get("/").text
+    r = web.client.get("/imports")
+    assert r.status_code == 200 and "Drop your CSV exports here" in r.text and "Nothing imported yet" in r.text
+
+
+def test_upload_imports_reports_per_file_and_shows_on_the_dashboard(web):
+    r = upload(web, a_csv(web))
+    assert r.status_code == 200
+    body = r.json()
+    f = body["files"][0]
+    assert f["new"] > 0 and f["new"] + f["duplicates"] == f["rows"] and not f["seen_before"]
+    assert not body["unrecognised"]
+
+    again = upload(web, a_csv(web)).json()["files"][0]                 # the same file again: nothing new
+    assert again["new"] == 0 and again["seen_before"] is True
+
+    dash = web.client.get("/").text
+    assert "Spending by category" in dash and "Income" in dash and "No transactions yet" not in dash
+    assert "transactions" in web.client.get("/imports").text
+
+
+def test_all_demo_files_import_with_labels_and_the_dashboard_matches_the_analysis(web):
+    for p in sorted(web.demo.dir.glob("*.csv")):
+        assert upload(web, p).status_code == 200
+    from hishob.store import Store
+    with Store(web.db) as s:
+        n = s.summary()[0]
+        assert len(s.labels()) == n                                    # every uploaded row was labelled
+    assert n == web.demo.truth["n_transactions"]
+    dash = web.client.get("/").text
+    assert f"{n:,} transactions" in dash
+    assert f"€{web.demo.analysis.spending:,.0f}" in dash
+
+
+def test_unrecognised_file_is_reported_and_nothing_is_stored(web, tmp_path):
+    junk = tmp_path / "notes.csv"
+    junk.write_text("hello,world\n1,2\n")
+    body = upload(web, junk).json()
+    assert body["unrecognised"] is True and body["files"] == []
+    from hishob.store import Store
+    with Store(web.db) as s:
+        assert s.summary()[0] == 0
+
+
+@pytest.mark.parametrize("name", ["report.txt", "../../etc/passwd", ".hidden.csv", "", "a%00b.csv", "a%0Ab.csv"])
+def test_only_plain_csv_names_are_accepted(web, name):
+    r = upload(web, a_csv(web), name=name)
+    assert r.status_code == 400
+
+
+def test_a_path_in_the_filename_is_reduced_to_its_basename(web):
+    r = upload(web, a_csv(web), name="../../evil/" + a_csv(web).name)
+    assert r.status_code == 200 and r.json()["name"] == a_csv(web).name
+
+
+def test_oversized_uploads_are_refused(web, monkeypatch):
+    import hishob.web.app as app_mod
+    monkeypatch.setattr(app_mod, "MAX_UPLOAD", 100)
+    assert upload(web, a_csv(web)).status_code == 413
+    assert MAX_UPLOAD == 20 * 1024 * 1024
+
+
+def test_posts_need_the_csrf_token(web):
+    assert upload(web, a_csv(web), token="").status_code == 403
+    assert upload(web, a_csv(web), token="wrong").status_code == 403
+    assert upload(web, a_csv(web), token="tøken".encode()).status_code == 403           # non-ASCII must be a clean 403, not a crash
+    assert upload(web, a_csv(web)).status_code == 200
+
+
+def test_foreign_hosts_and_origins_are_refused(web):
+    assert web.client.get("/", headers={"host": "evil.example"}).status_code == 400          # DNS rebinding
+    assert web.client.get("/", headers={"host": "127.0.0.1.evil.example"}).status_code == 400
+    assert upload(web, a_csv(web), Origin="https://evil.example").status_code == 403           # cross-site post
+    assert upload(web, a_csv(web), Origin="http://localhost:8000").status_code == 200
+    assert web.client.get("/", headers={"host": "localhost:8000"}).status_code == 200
+
+
+def test_security_headers_and_no_external_resources(web):
+    r = web.client.get("/imports")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp and "unsafe-inline" not in csp and "unsafe-eval" not in csp
+    assert r.headers["cache-control"] == "no-store" and r.headers["x-content-type-options"] == "nosniff"
+    for page in (web.client.get("/").text, r.text):
+        assert "http://" not in page.replace("http://www.w3.org", "") and "https://" not in page          # nothing fetched from outside
+        assert "style=" not in page and "<script>" not in page                                          # allowed by CSP only via files
+
+
+def test_docs_and_openapi_are_not_exposed(web):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert web.client.get(path).status_code == 404
+
+
+def test_missing_env_file_is_explained(demo, tmp_path):
+    app = create_app(tmp_path / "x.db", tmp_path / "no.env", rules=lambda: demo.rules)
+    c = TestClient(app, base_url=HOST)
+    page = c.get("/imports").text
+    assert "No <code>.env</code> file found" in page
+    token = page.split('name="csrf-token" content="')[1].split('"')[0]
+    r = c.post("/imports/upload", content=b"x", headers={"X-CSRF-Token": token, "X-Filename": "a.csv"})
+    assert r.status_code == 409 and ".env" in json.loads(r.text)["detail"]
+
+
+def test_pages_never_echo_file_names_unescaped(web, tmp_path):
+    evil = tmp_path / "<img src=x onerror=alert(1)>.csv"
+    evil.write_bytes(a_csv(web).read_bytes())
+    r = upload(web, evil)
+    assert r.status_code == 200
+    assert "<img" not in web.client.get("/imports").text            # the files table escapes it
+    assert "&lt;img" in web.client.get("/imports").text
+    js = (Path(__file__).parent.parent / "hishob" / "web" / "static" / "imports.js").read_text()
+    assert "innerHTML" not in js                                    # and the results list uses textContent
+
+
+def test_very_long_names_and_unreadable_files_get_clean_errors(web, tmp_path, monkeypatch):
+    assert upload(web, a_csv(web), name="a" * 300 + ".csv").status_code == 400
+    import hishob.web.app as m
+    monkeypatch.setattr(m, "load_directory", lambda *a, **k: (_ for _ in ()).throw(ValueError("secret cell value 1234")))
+    r = upload(web, a_csv(web))
+    assert r.status_code == 422 and "1234" not in r.text
+
+
+def test_uppercase_extension_works_and_the_streamed_size_limit_applies(web, monkeypatch):
+    assert upload(web, a_csv(web), name=a_csv(web).name.replace(".csv", ".CSV")).status_code == 200
+    import hishob.web.app as m
+    monkeypatch.setattr(m, "MAX_UPLOAD", 100)
+    def chunks():
+        yield b"x" * 60
+        yield b"y" * 60                                              # no Content-Length: the stream itself is counted
+    r = web.client.post("/imports/upload", content=chunks(), headers={"X-CSRF-Token": web.token, "X-Filename": "a.csv"})
+    assert r.status_code == 413
+
+
+def test_money_formatting():
+    from hishob.web.app import eur
+    assert [eur(1234.6), eur(-0.3), eur(-35), eur(0), eur(1000000)] == ["€1,235", "€0", "-€35", "€0", "€1,000,000"]
+
+
+def test_demo_mode_builds_a_populated_throwaway_app_and_never_touches_real_files(monkeypatch, tmp_path):
+    from hishob.web.demo import build_demo
+    opened = []
+    real_read = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (opened.append(self.name), real_read(self, *a, **k))[1])
+    d = build_demo()
+    try:
+        assert ".env" not in opened and "rules.local.toml" not in opened                     # personal files are never read
+        assert d.db.parent == d.folder and d.folder.name.startswith("hishob-demo-")
+        c = TestClient(create_app(d.db, d.env, rules=lambda: d.rules, demo=True), base_url=HOST)
+        page = c.get("/").text
+        assert "Demo mode" in page and "Spending by category" in page and "No transactions yet" not in page
+        assert "Demo mode" not in create_and_get(tmp_path, d)
+    finally:
+        d.cleanup()
+    assert not d.folder.exists()
+
+
+def create_and_get(tmp_path, d):
+    c = TestClient(create_app(tmp_path / "real.db", d.env, rules=lambda: d.rules), base_url=HOST)
+    return c.get("/imports").text
+
+
+def test_serve_demo_refuses_to_mix_with_real_paths(capsys):
+    from hishob import cli
+    with pytest.raises(SystemExit):
+        cli.main(["serve", "--demo", "--db", "x.db"])
+    assert "do not combine" in capsys.readouterr().err
+
+
+def test_stale_demo_folders_are_swept_but_fresh_ones_and_other_folders_stay(tmp_path):
+    import os
+    import time
+
+    from hishob.web.demo import sweep_stale
+    old, fresh, other = tmp_path / "hishob-demo-old", tmp_path / "hishob-demo-new", tmp_path / "keep-me"
+    for d in (old, fresh, other):
+        d.mkdir()
+    past = time.time() - 3 * 86400
+    os.utime(old, (past, past))
+    os.utime(other, (past, past))
+    sweep_stale(tmp=tmp_path)
+    assert not old.exists() and fresh.exists() and other.exists()
+
+
+def test_demo_mode_refuses_uploads_and_hides_the_drop_zone(demo, tmp_path):
+    c = TestClient(create_app(tmp_path / "d.db", demo.dir / "demo.env", rules=lambda: demo.rules, demo=True), base_url=HOST)
+    page = c.get("/imports").text
+    assert "Importing is off in demo mode" in page and 'id="drop"' not in page and "imports.js" not in page
+    token = page.split('name="csrf-token" content="')[1].split('"')[0]
+    r = c.post("/imports/upload", content=sorted(demo.dir.glob("*.csv"))[0].read_bytes(),
+               headers={"X-CSRF-Token": token, "X-Filename": "a.csv"})
+    assert r.status_code == 403
+    from hishob.store import Store
+    with Store(tmp_path / "d.db") as store:
+        assert store.summary()[0] == 0                              # nothing was stored

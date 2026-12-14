@@ -4,6 +4,8 @@
   python -m hishob import --input DIR --env FILE [--db FILE]      add exports to the SQLite store (safe to repeat)
   python -m hishob reclassify --env FILE [--db FILE] [--dry-run]  re-label stored transactions from the current rules
   python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from the stored labels
+  python -m hishob serve [--db FILE] [--env FILE] [--port N]      local web app at http://127.0.0.1:8000 (this computer only)
+  python -m hishob serve --demo [--port N]                        the same app on throw-away synthetic data (touches nothing of yours)
   python -m hishob demo-data --out DIR                            synthetic exports
 """
 from __future__ import annotations
@@ -152,6 +154,36 @@ def cmd_report(argv: list[str]) -> int:
     return _make_report(txs, files, [], unmapped, args.out)
 
 
+def cmd_serve(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="hishob serve", description="Local web app. It listens on 127.0.0.1 only; there is deliberately no --host option.")
+    _add_common(ap, False)
+    ap.add_argument("--db", type=Path, default=DEFAULT_DB)
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--demo", action="store_true", help="try the app on synthetic data in a temporary database (deleted on exit); "
+                    "never reads your .env, rules.local.toml or real database")
+    args = ap.parse_args(argv)
+    if args.demo and (args.db != DEFAULT_DB or args.env != ROOT / ".env"):
+        ap.error("--demo uses its own throw-away data; do not combine it with --db or --env")
+    import uvicorn
+
+    from .web.app import create_app
+    demo = None
+    try:
+        if args.demo:
+            from .web.demo import build_demo
+            demo = build_demo()
+            app = create_app(demo.db, demo.env, rules=lambda: demo.rules, demo=True)
+            print("DEMO MODE: synthetic data in a temporary database; your real data is not used. It is deleted when you stop the app.")
+        else:
+            app = create_app(args.db, args.env)
+        print(f"hishob is running at http://127.0.0.1:{args.port}  (Ctrl+C to stop; reachable from this computer only)")
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    finally:
+        if demo:
+            demo.cleanup()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "demo-data":          # python -m hishob demo-data --out demo
@@ -159,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
         return demo_main(argv[1:])
     if argv and argv[0] == "import":
         return cmd_import(argv[1:])
+    if argv and argv[0] == "serve":
+        return cmd_serve(argv[1:])
     if argv and argv[0] == "reclassify":
         return cmd_reclassify(argv[1:])
     if argv and argv[0] == "report":

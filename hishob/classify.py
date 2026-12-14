@@ -42,7 +42,8 @@ class Rule:
     direction: str = ""          # "in" | "out" | ""
     sources: tuple[str, ...] = ()
     origin: str = ""
-    ref: str = ""                # stable name used in a label's reason: "rules.toml:12", later the database id
+    ref: str = ""                # stable name used in a label's reason: "rules.toml:12" or "user:7" (a rule made in the app)
+    counterparty: str = ""       # exact counterparty name (case and punctuation ignored); used instead of `patterns` when set
 
     def applies(self, tx: Transaction, full_text: str) -> bool:
         if self.direction == "in" and tx.amount <= 0:
@@ -51,6 +52,8 @@ class Rule:
             return False
         if self.sources and tx.source not in self.sources:
             return False
+        if self.counterparty:
+            return _norm_name(tx.counterparty_name) == _norm_name(self.counterparty)
         return any(p.search(full_text) for p in self.patterns)
 
 
@@ -62,13 +65,15 @@ def _compile(entry: dict, origin: str, ref: str = "") -> Rule:
         pats.append(re.compile(rf"(?<![\w]){re.escape(s)}(?![\w])", re.I))
     for s in entry.get("regex", []):
         pats.append(re.compile(s, re.I))
-    if not pats or "category" not in entry:
+    counterparty = str(entry.get("counterparty", "")).strip()
+    if not (pats or _norm_name(counterparty)) or "category" not in entry:
         raise ValueError(f"{origin}: every rule needs match/words/regex and a category: {entry}")
     kind = entry.get("kind", SPENDING)
     if kind not in VALID_KINDS:
         raise ValueError(f"{origin}: unknown kind {kind!r}")
     return Rule(pats, entry["category"], entry.get("merchant", ""), kind,
-                entry.get("direction", ""), tuple(entry.get("sources", ())), origin, ref or origin)
+                entry.get("direction", ""), tuple(entry.get("sources", ())), origin, ref or origin,
+                counterparty if _norm_name(counterparty) else "")
 
 
 def load_rules(paths: list[Path]) -> list[Rule]:

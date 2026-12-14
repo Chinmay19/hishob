@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}No such category · hishob{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/">Dashboard</a> / Categories</p>
+<h1>{{ category_name }}</h1>
+<section class="card empty"><h2>No transactions in this category</h2><p class="muted">It may never have existed, or your last change moved everything out of it.</p><p><a class="btn" href="/">Back to the dashboard</a></p></section>
+{% endblock %}

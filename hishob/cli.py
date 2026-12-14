@@ -18,6 +18,7 @@ from pathlib import Path
 from .analysis import analyse
 from .classify import Classifier, load_rules
 from .config import load_settings
+from .corrections import classifier_for
 from .parsers import load_directory
 from .reclassify import labelled_transactions, reclassify
 from .report_pdf import build_pdf
@@ -61,8 +62,8 @@ def _make_report(txs, files, unrecognised, unmapped, out: Path | None) -> int:
     return 0
 
 
-def _classifier(settings, extra_rules: list[Path]) -> Classifier:
-    return Classifier(_rules(extra_rules), settings.registry, settings.owner_names)
+def _classifier(settings, extra_rules: list[Path], store: Store) -> Classifier:
+    return classifier_for(store, _rules(extra_rules), settings.registry, settings.owner_names)   # rules made in the app count too
 
 
 def _add_common(ap: argparse.ArgumentParser, with_input: bool) -> None:
@@ -121,7 +122,7 @@ def cmd_reclassify(argv: list[str]) -> int:
     if settings is None:
         return 2
     with Store(args.db) as store:
-        result = reclassify(store, _classifier(settings, args.rules), dry_run=args.dry_run)
+        result = reclassify(store, _classifier(settings, args.rules, store), dry_run=args.dry_run)
     print(f"{result.total} transactions" + (" (dry run, nothing saved)" if args.dry_run else ""))
     for line in result.describe():                      # aggregate-only: counts and category names, never descriptions
         print(f"  {line}")
@@ -144,7 +145,7 @@ def cmd_report(argv: list[str]) -> int:
     if settings is None:
         return 2
     with Store(args.db) as store:
-        txs, unlabelled = labelled_transactions(store, _classifier(settings, args.rules), args.date_from, args.date_to)
+        txs, unlabelled = labelled_transactions(store, _classifier(settings, args.rules, store), args.date_from, args.date_to)
         files, unmapped = store.files(), store.unmapped_accounts()
     if not txs:
         print("No transactions in the database for that date range.", file=sys.stderr)
@@ -224,5 +225,5 @@ def main(argv: list[str] | None = None) -> int:
     for f in loaded.files:
         print(f"  read {f.name}: {f.source}, {f.rows} rows")
     _print_load(loaded)
-    _classifier(settings, args.rules).classify_all(txs)
+    Classifier(_rules(args.rules), settings.registry, settings.owner_names).classify_all(txs)
     return _make_report(txs, loaded.files, loaded.unrecognised, loaded.unmapped_accounts, args.out)

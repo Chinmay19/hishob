@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -24,7 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .accounts import AccountRegistry, account_key, normalize
-from .classify import Label
+from .classify import Label, Rule, _compile
 from .migrate import latest_version, migrate
 from .models import Transaction
 from .parsers import FileInfo, LoadResult
@@ -210,6 +211,43 @@ class Store:
     def unlock_label(self, txn_id: int) -> None:
         with self.conn:
             self.conn.execute("UPDATE labels SET locked = 0 WHERE txn_id = ?", (txn_id,))
+
+    def restore_label(self, txn_id: int, prev: "StoredLabel | None") -> None:
+        """Put a label back exactly as it was (used by undo): no label, or the earlier label with its lock state."""
+        with self.conn:
+            if prev is None:
+                self.conn.execute("DELETE FROM labels WHERE txn_id = ?", (txn_id,))
+                return
+            lab, now = prev.label, datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self.conn.execute(
+                "INSERT INTO labels(txn_id, kind, category, merchant, reason, confidence, locked, updated_at) VALUES (?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET kind=excluded.kind, category=excluded.category, merchant=excluded.merchant, "
+                "reason=excluded.reason, confidence=excluded.confidence, locked=excluded.locked, updated_at=excluded.updated_at",
+                (txn_id, lab.kind, lab.category, lab.merchant, lab.reason, lab.confidence, int(prev.locked), now))
+
+    # ------------------------------------------------------------ rules made in the app
+    def user_rules(self) -> list[Rule]:
+        """Rules created in the app, newest first. They are checked before the rules in rules.toml."""
+        out = []
+        for r in self.conn.execute("SELECT * FROM rules WHERE origin = 'user' ORDER BY priority, id DESC"):
+            entry = {**json.loads(r["match_json"]), "category": r["category"], "merchant": r["merchant"], "kind": r["kind"],
+                     "direction": r["direction"], "sources": json.loads(r["sources"])}
+            out.append(_compile(entry, "your rules", f"user:{r['id']}"))
+        return out
+
+    def add_user_rule(self, match: dict, category: str, kind: str, merchant: str = "", direction: str = "") -> int:
+        """`match` is {"counterparty": name} or {"match": [text]}. The newest rule wins over older ones."""
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO rules(priority, match_json, category, merchant, kind, direction, sources, created_at, origin) "
+                "VALUES ((SELECT COALESCE(MIN(priority), 0) - 1 FROM rules WHERE origin = 'user'), ?, ?, ?, ?, ?, '[]', ?, 'user')",
+                (json.dumps(match), category, merchant, kind, direction, now))
+        return int(cur.lastrowid)
+
+    def delete_rule(self, rule_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM rules WHERE id = ? AND origin = 'user'", (rule_id,))
 
     def files(self) -> list[FileInfo]:
         return [FileInfo(r["filename"], r["source"], r["rows"], r["sha256"])

@@ -178,7 +178,7 @@ def test_income_rules_only_take_money_in_but_spending_rules_also_net_off_refunds
 def test_a_rule_that_cannot_relabel_the_clicked_transaction_is_refused_and_rolled_back(s, make):
     own = next(i for i, sl in s.labels().items() if sl.label.reason == "own-account" and dict(s.load_with_ids())[i].counterparty_name.strip())
     snapshot = s.labels()
-    with pytest.raises(CorrectionError, match="Only this transaction"):
+    with pytest.raises(CorrectionError, match="not change anything"):
         apply(s, make, Correction("merchant", "Weekly shop", [own]))
     assert s.user_rules() == [] and s.labels() == snapshot
 
@@ -207,3 +207,14 @@ def test_undo_also_fixes_labels_a_later_import_gave_to_the_rule(s, make):
     s.save_labels([(late, type(s.labels()[late].label)("spending", "Weekly shop", "x", f"rule:user:{a.rule_id}", 0.9))])
     undo(s, make, a)
     assert cat_of(s, late) == "Dining out"
+
+
+def test_applying_the_same_rule_twice_is_refused_and_category_names_match_case_insensitively(s, make):
+    ids = pick(s, "Groceries")
+    apply(s, make, Correction("merchant", "Weekly shop", [ids[0]]))
+    with pytest.raises(CorrectionError, match="would not change anything"):
+        apply(s, make, Correction("merchant", "Weekly shop", [ids[0]]))
+    assert len(s.user_rules()) == 1
+    other = pick(s, "Dining out")[0]
+    apply(s, make, Correction("this", "weekly SHOP", [other]))
+    assert cat_of(s, other) == "Weekly shop" and "weekly SHOP" not in category_kinds(s)

@@ -265,6 +265,7 @@ def test_category_filters_by_month_account_and_search_and_pages(web):
 def test_unknown_category_is_404_and_names_are_escaped(web):
     import_all(web)
     assert web.client.get("/category/Nope").status_code == 404
+    assert "<main>" in web.client.get("/category/Nope").text and "No transactions in this category" in web.client.get("/category/Nope").text
     r = web.client.get("/category/<script>alert(1)</script>")
     assert r.status_code == 404 and "<script>alert" not in r.text
 
@@ -357,3 +358,15 @@ def test_category_names_with_slashes_work(web):
     assert post_json(web, "/corrections/apply", {"scope": "this", "category": "Gifts/Cards", "txn_ids": [i]}).status_code == 200
     assert web.client.get("/category/Gifts/Cards").status_code == 200
     assert 'href="/category/Gifts/Cards"' in web.client.get("/").text
+
+
+def test_emptying_a_category_leaves_a_page_the_script_can_refresh(web):
+    import_all(web)
+    from hishob.store import Store
+    with Store(web.db) as s:
+        ids = [i for i, sl in s.labels().items() if sl.label.category == "Travel"]
+    out = post_json(web, "/corrections/apply", {"scope": "this", "category": "Elsewhere", "txn_ids": ids}).json()
+    r = web.client.get("/category/Travel")
+    assert r.status_code == 404 and "<main>" in r.text                     # corrections.js swaps this in, then shows the Undo toast
+    assert post_json(web, "/corrections/undo", {"token": out["undo"]}).status_code == 200
+    assert web.client.get("/category/Travel").status_code == 200

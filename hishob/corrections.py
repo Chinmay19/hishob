@@ -76,6 +76,7 @@ def _resolve(store: Store, c: Correction):
         raise CorrectionError("Unknown scope.")
     category = clean_category(c.category)
     kinds = category_kinds(store)
+    category = next((k for k in kinds if k.casefold() == category.casefold()), category)      # "groceries" means "Groceries"
     kind = kinds.get(category) or c.new_kind
     if kind not in VALID_KINDS:
         raise CorrectionError("Unknown kind.")
@@ -130,7 +131,8 @@ def preview(store: Store, make_classifier, c: Correction) -> Preview:
     labels = store.labels()
     merchant = chosen[0][1].merchant or ""
     result = reclassify(_unlocked(store, [i for i, _ in chosen], labels), make_classifier([_candidate(match, category, kind, merchant)]), dry_run=True)
-    hits = [ch for ch in result.changes if ch.new.reason == f"rule:{NEW_REF}"]
+    hits = [ch for ch in result.changes if ch.new.reason == f"rule:{NEW_REF}"
+            and (ch.old is None or (ch.old.category, ch.old.kind) != (ch.new.category, ch.new.kind))]       # only real moves
     rows = [{"date": str(ch.date), "merchant": ch.merchant, "from": ch.old.category if ch.old else "(no label)", "to": category} for ch in hits]
     return Preview(len(hits), rows[:PREVIEW_ROWS])
 
@@ -158,6 +160,8 @@ def _row(tx, stored: StoredLabel | None, category: str) -> dict:
 
 def apply(store: Store, make_classifier, c: Correction) -> Applied:
     category, kind, chosen, match = _resolve(store, c)
+    if match is not None and preview(store, make_classifier, c).count == 0:
+        raise CorrectionError("That rule would not change anything, so it was not saved.")
     before = store.labels()
     if match is None:
         restores = [(i, before.get(i)) for i, _ in chosen]

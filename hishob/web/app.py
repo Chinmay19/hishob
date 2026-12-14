@@ -103,8 +103,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    def page(request: Request, name: str, **ctx):
-        return templates.TemplateResponse(request, name, {"csrf": token, "demo": demo, **ctx})
+    def page(request: Request, name: str, status: int = 200, **ctx):
+        return templates.TemplateResponse(request, name, {"csrf": token, "demo": demo, **ctx}, status_code=status)
 
     @app.get("/")
     def dashboard(request: Request):
@@ -126,7 +126,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.tx.category == name]
             categories = fixes.category_kinds(store)
         if not rows:
-            raise HTTPException(404, "No transactions in that category.")
+            return page(request, "missing.html", status=404, category_name=name)
         months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
         accounts = sorted({r.tx.account for r in rows})
         needle = q.strip().lower()

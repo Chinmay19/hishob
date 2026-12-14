@@ -58,9 +58,13 @@
   }
 
   async function refreshPage() {
-    const html = await (await fetch(location.href, {headers: {"X-Requested-With": "fetch"}})).text();
+    const html = await (await fetch(location.href, {headers: {"X-Requested-With": "fetch"}})).text();   // a 404 page (emptied category) has a <main> too
     const doc = new DOMParser().parseFromString(html, "text/html");
-    document.querySelector("main").replaceWith(doc.querySelector("main"));
+    const main = doc.querySelector("main");
+    if (!main) { location.assign("/"); return; }
+    document.querySelector("main").replaceWith(main);
+    const fresh = doc.getElementById("fixcat");                 // a category created inline must show up in the dialog
+    if (fresh) $("fixcat").replaceChildren(...fresh.children);
     wire();
   }
 

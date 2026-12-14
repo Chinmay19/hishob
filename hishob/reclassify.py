@@ -73,19 +73,32 @@ def reclassify(store: Store, classifier: Classifier, dry_run: bool = False) -> R
     return result
 
 
-def labelled_transactions(store: Store, classifier: Classifier, date_from: date | None = None,
-                          date_to: date | None = None) -> tuple[list[Transaction], int]:
-    """Transactions as the report should see them: the stored label if there is one (so manual, locked decisions count),
-    otherwise a live classification that is NOT saved. Returns (transactions, how many had no stored label)."""
+@dataclass(frozen=True)
+class LabelledRow:
+    txn_id: int
+    tx: Transaction            # carries kind / category / merchant from `label`
+    label: Label
+    locked: bool               # set by a human
+    stored: bool               # False: classified on the fly, not saved yet
+
+
+def labelled_rows(store: Store, classifier: Classifier, date_from: date | None = None, date_to: date | None = None) -> list[LabelledRow]:
+    """Every transaction with its label: the stored one if there is one (manual, locked decisions count), otherwise a live
+    classification that is NOT saved."""
     stored = store.labels()
-    txs: list[Transaction] = []
-    unlabelled = 0
+    rows: list[LabelledRow] = []
     for txn_id, tx in store.load_with_ids(date_from, date_to):
         sl = stored.get(txn_id)
         if sl:
             tx.kind, tx.category, tx.merchant = sl.label.kind, sl.label.category, sl.label.merchant
+            rows.append(LabelledRow(txn_id, tx, sl.label, sl.locked, True))
         else:
-            classifier.classify(tx)
-            unlabelled += 1
-        txs.append(tx)
-    return txs, unlabelled
+            rows.append(LabelledRow(txn_id, tx, classifier.classify(tx), False, False))
+    return rows
+
+
+def labelled_transactions(store: Store, classifier: Classifier, date_from: date | None = None,
+                          date_to: date | None = None) -> tuple[list[Transaction], int]:
+    """Transactions as the report should see them. Returns (transactions, how many had no stored label)."""
+    rows = labelled_rows(store, classifier, date_from, date_to)
+    return [r.tx for r in rows], sum(1 for r in rows if not r.stored)

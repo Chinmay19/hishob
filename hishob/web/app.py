@@ -11,7 +11,7 @@ import tempfile
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -24,7 +24,7 @@ from ..analysis import analyse
 from ..classify import Classifier
 from ..config import Settings, load_settings
 from ..parsers import load_directory
-from ..reclassify import labelled_transactions, reclassify
+from ..reclassify import labelled_rows, labelled_transactions, reclassify
 from ..store import Store
 
 HERE = Path(__file__).parent
@@ -43,6 +43,14 @@ def eur(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,}"
 
 
+def eur2(x: Decimal | int | float) -> str:
+    x = Decimal(x).quantize(Decimal("0.01"))
+    return f"{'-' if x < 0 else ''}€{abs(x):,.2f}"
+
+
+PAGE_SIZE = 50
+
+
 def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None = None, demo: bool = False) -> FastAPI:
     """`rules` returns the classifier rules (default: the project's rules.toml plus your rules.local.toml)."""
     if rules is None:
@@ -52,6 +60,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     app = FastAPI(title="hishob", docs_url=None, redoc_url=None, openapi_url=None)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["eur"] = eur
+    templates.env.filters["eur2"] = eur2
     token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
 
     def settings() -> Settings | None:
@@ -92,10 +101,30 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         if not txs:
             return page(request, "dashboard.html", analysis=None, unlabelled=0)
         a = analyse(txs, files)
-        top = a.spend_by_category[:12]
+        top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest,
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
+
+    @app.get("/category/{name}")
+    def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):
+        with Store(db_path) as store:
+            rows = [r for r in labelled_rows(store, classifier(settings())) if r.tx.category == name]
+        if not rows:
+            raise HTTPException(404, "No transactions in that category.")
+        months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
+        accounts = sorted({r.tx.account for r in rows})
+        needle = q.strip().lower()
+        shown = [r for r in rows
+                 if (not month or r.tx.date.strftime("%Y-%m") == month) and (not account or r.tx.account == account)
+                 and (not needle or needle in f"{r.tx.merchant} {r.tx.counterparty_name} {r.tx.description}".lower())]
+        shown.sort(key=lambda r: (r.tx.date, r.txn_id), reverse=True)
+        pages = max(1, -(-len(shown) // PAGE_SIZE))
+        page_no = min(max(page_no, 1), pages)
+        return page(request, "category.html", category_name=name, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
+                    total=sum((r.tx.amount for r in shown), Decimal(0)), months=months, accounts=accounts,
+                    f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
+                    query=lambda p: urlencode({k: v for k, v in {"month": month, "account": account, "q": q, "page_no": p}.items() if v}))
 
     @app.get("/imports")
     def imports(request: Request):

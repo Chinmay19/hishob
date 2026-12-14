@@ -31,3 +31,14 @@ thead th { color:var(--muted); font-weight:500; font-size:.85rem; } .num { text-
 .empty { text-align:center; padding:2.5rem 1rem; } .btn { display:inline-block; margin-left:.5rem; padding:.4rem .9rem; border-radius:8px; background:var(--accent); color:#fff; text-decoration:none; }
 .demo-banner { background:#fff3cd; color:#5c4400; padding:.5rem 1.5rem; border-bottom:1px solid #e6cf84; font-size:.9rem; text-align:center; }
 .demo-banner code { background:rgba(0,0,0,.08); padding:0 .25rem; border-radius:4px; }
+.crumb { margin:0; color:var(--muted); font-size:.85rem; }
+.filters { display:flex; gap:1rem; align-items:end; flex-wrap:wrap; }
+.filters label { display:flex; flex-direction:column; gap:.2rem; font-size:.8rem; color:var(--muted); }
+.filters .grow { flex:1; min-width:180px; }
+select, input[type=search] { font:inherit; padding:.35rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+button.btn { margin:0; border:0; cursor:pointer; font:inherit; }
+.nowrap { white-space:nowrap; } .small { font-size:.82rem; }
+.txns td { vertical-align:top; }
+.tag { font-size:.72rem; padding:.05rem .4rem; border-radius:999px; background:color-mix(in srgb, var(--accent) 14%, transparent); }
+.tag.warn { background:color-mix(in srgb, var(--warn) 22%, transparent); }
+.pager { display:flex; gap:1rem; justify-content:center; margin:.8rem 0 0; }

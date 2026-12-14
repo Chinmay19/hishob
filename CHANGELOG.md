@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/Chinmay19/hishob/compare/v0.2.0...v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **classify:** classification returns a label with a reason and a confidence (A2.4) ([#71](https://github.com/Chinmay19/hishob/issues/71)) ([0dedf5a](https://github.com/Chinmay19/hishob/commit/0dedf5a3c9215ddffc6c724e424de0c4afd40785))
+* **cli:** reclassify command; report reads stored labels; golden classification test (A2.6) ([#75](https://github.com/Chinmay19/hishob/issues/75)) ([1a21d2b](https://github.com/Chinmay19/hishob/commit/1a21d2b271d2656809a20b2cc590822626fc6bf4))
+* **labels:** reclassify() with a diff; locked labels are never touched (A2.5) ([#72](https://github.com/Chinmay19/hishob/issues/72)) ([9afc4fe](https://github.com/Chinmay19/hishob/commit/9afc4fea8ee19f17e322c9577cc8d3b0b0f97804))
+* **store:** labels, rules and annotations tables (A2.3) ([#68](https://github.com/Chinmay19/hishob/issues/68)) ([5394b54](https://github.com/Chinmay19/hishob/commit/5394b54efa175eb542cfd3dffb177373320587a3))
+* **web:** local web app shell with import page and dashboard (A4) ([#76](https://github.com/Chinmay19/hishob/issues/76)) ([5db967d](https://github.com/Chinmay19/hishob/commit/5db967d140744e0d273e23c8a4ad6d7e3452175a))
+
+
+### CI
+
+* local AI review before push with a separate claude -p session (R8) ([#73](https://github.com/Chinmay19/hishob/issues/73)) ([81f875b](https://github.com/Chinmay19/hishob/commit/81f875b8848175a9333c6d13da925c72b9c65cae))
+
 ## [0.2.0](https://github.com/Chinmay19/hishob/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 

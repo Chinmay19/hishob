@@ -94,23 +94,38 @@ def _resolve(store: Store, c: Correction):
         if not name:
             raise CorrectionError("This transaction has no counterparty name to match; use 'only this' or 'contains'.")
         match = {"counterparty": name}
+        _validate(match, category, kind)
     elif c.scope == "contains":
         text = " ".join((c.text or "").split())
         if len(text) < MIN_TEXT:
             raise CorrectionError(f"Type at least {MIN_TEXT} characters to match.")
         match = {"match": [text]}
+        _validate(match, category, kind)
     return category, kind, chosen, match
 
 
+def _validate(match: dict, category: str, kind: str) -> None:
+    """A rule that cannot be compiled must never reach the database: it would break every later classification."""
+    try:
+        _compile({**match, "category": category, "kind": kind}, "your rules", NEW_REF)
+    except ValueError:
+        raise CorrectionError("That text or name cannot be used as a rule (it needs letters or digits).") from None
+
+
+def _direction(kind: str) -> str:
+    return "in" if kind == "income" else ""      # income rules only take money in; spending rules also net off refunds
+
+
 def _candidate(match: dict, category: str, kind: str, merchant: str) -> Rule:
-    return _compile({**match, "category": category, "kind": kind, "merchant": merchant}, "your rules", NEW_REF)
+    return _compile({**match, "category": category, "kind": kind, "merchant": merchant, "direction": _direction(kind)}, "your rules", NEW_REF)
 
 
 def preview(store: Store, make_classifier, c: Correction) -> Preview:
     """What would change, without saving anything. `make_classifier(extra_rules)` builds the classifier (see classifier_for)."""
     category, kind, chosen, match = _resolve(store, c)
     if match is None:
-        rows = [r for i, tx in chosen for r in [_row(tx, store.labels().get(i), category)]]
+        labels = store.labels()
+        rows = [_row(tx, labels.get(i), category) for i, tx in chosen]
         return Preview(len(rows), rows[:PREVIEW_ROWS])
     labels = store.labels()
     merchant = chosen[0][1].merchant or ""
@@ -156,10 +171,15 @@ def apply(store: Store, make_classifier, c: Correction) -> Applied:
 
     clicked = chosen[0][0]
     restores: list[tuple[int, StoredLabel | None]] = [(clicked, before.get(clicked))]
-    if before.get(clicked) and before[clicked].locked:
-        store.unlock_label(clicked)                       # you are overriding your own earlier decision
-    rule_id = store.add_user_rule(match, category, kind, chosen[0][1].merchant or "")
-    result = reclassify(store, make_classifier([]))       # the new rule is now in the database
+    rule_id = None
+    try:
+        if before.get(clicked) and before[clicked].locked:
+            store.unlock_label(clicked)                   # you are overriding your own earlier decision
+        rule_id = store.add_user_rule(match, category, kind, chosen[0][1].merchant or "", _direction(kind))
+        result = reclassify(store, make_classifier([]))   # the new rule is now in the database
+    except Exception:
+        undo(store, make_classifier, Applied([], restores, rule_id))        # leave no half-applied change behind
+        raise
     seen = {i for i, _ in restores}
     restores += [(ch.txn_id, StoredLabel(ch.old, False) if ch.old else None) for ch in result.changes if ch.txn_id not in seen]
     lines = [ln for ln in result.describe() if "locked labels" not in ln]

@@ -146,3 +146,30 @@ def test_counterparty_rules_match_exactly_not_by_prefix(s, make):
     r = _compile({"counterparty": tx.counterparty_name, "category": "X"}, "t", "t")
     longer = type(tx)(**{**tx.__dict__, "counterparty_name": tx.counterparty_name + " Online"})
     assert r.applies(tx, "") and not r.applies(longer, "")
+
+
+def test_a_rule_that_cannot_compile_is_refused_before_it_is_saved(s, make):
+    i = next(i for i, tx in s.load_with_ids() if tx.counterparty_name.strip())
+    s.conn.execute("UPDATE transactions SET counterparty_name = '---' WHERE id = ?", (i,))
+    with pytest.raises(CorrectionError, match="letters or digits"):
+        apply(s, make, Correction("merchant", "X", [i]))
+    assert s.user_rules() == [] and len(s.labels()) == s.summary()[0]
+
+
+def test_a_failure_midway_leaves_nothing_behind(s, make, monkeypatch):
+    ids = pick(s, "Groceries")
+    snapshot = s.labels()
+    import hishob.corrections as m
+    monkeypatch.setattr(m, "reclassify", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        apply(s, make, Correction("merchant", "Weekly shop", [ids[0]]))
+    assert s.user_rules() == [] and s.labels() == snapshot
+
+
+def test_income_rules_only_take_money_in_but_spending_rules_also_net_off_refunds(s, make):
+    sp = pick(s, "Groceries")[0]
+    a = apply(s, make, Correction("merchant", "Weekly shop", [sp]))
+    assert s.conn.execute("SELECT direction FROM rules WHERE id=?", (a.rule_id,)).fetchone()[0] == ""
+    inc = next(i for i, sl in s.labels().items() if sl.label.kind == "income" and dict(s.load_with_ids())[i].counterparty_name.strip())
+    b = apply(s, make, Correction("merchant", "Side income", [inc], new_kind="income"))
+    assert s.conn.execute("SELECT direction FROM rules WHERE id=?", (b.rule_id,)).fetchone()[0] == "in"

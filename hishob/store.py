@@ -235,14 +235,14 @@ class Store:
             out.append(_compile(entry, "your rules", f"user:{r['id']}"))
         return out
 
-    def add_user_rule(self, match: dict, category: str, kind: str, merchant: str = "") -> int:
+    def add_user_rule(self, match: dict, category: str, kind: str, merchant: str = "", direction: str = "") -> int:
         """`match` is {"counterparty": name} or {"match": [text]}. The newest rule wins over older ones."""
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with self.conn:
             cur = self.conn.execute(
                 "INSERT INTO rules(priority, match_json, category, merchant, kind, direction, sources, created_at, origin) "
-                "VALUES ((SELECT COALESCE(MIN(priority), 0) - 1 FROM rules WHERE origin = 'user'), ?, ?, ?, ?, '', '[]', ?, 'user')",
-                (json.dumps(match), category, merchant, kind, now))
+                "VALUES ((SELECT COALESCE(MIN(priority), 0) - 1 FROM rules WHERE origin = 'user'), ?, ?, ?, ?, ?, '[]', ?, 'user')",
+                (json.dumps(match), category, merchant, kind, direction, now))
         return int(cur.lastrowid)
 
     def delete_rule(self, rule_id: int) -> None:

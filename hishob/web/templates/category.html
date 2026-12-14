@@ -15,16 +15,19 @@
 </form>
 <section class="card">
   {% if rows %}
+  <div id="bulkbar" class="bulkbar" hidden><span id="bulkcount"></span> <button class="btn small-btn" id="bulkgo" type="button">Change category…</button></div>
   <table class="txns">
-    <thead><tr><th>Date</th><th>Merchant</th><th>Account</th><th class="num">Amount</th><th>Why</th></tr></thead>
+    <thead><tr><th><input type="checkbox" id="selall" aria-label="Select all on this page"></th><th>Date</th><th>Merchant</th><th>Account</th><th class="num">Amount</th><th>Why</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
-      <tr>
+      <tr data-id="{{ r.txn_id }}" data-merchant="{{ r.tx.merchant }}" data-amount="{{ r.tx.amount|eur2 }}" data-cp="{{ 1 if r.tx.counterparty_name.strip() else 0 }}" data-cpname="{{ r.tx.counterparty_name }}">
+        <td><input type="checkbox" class="pick" aria-label="Select this transaction"></td>
         <td class="nowrap">{{ r.tx.date }}</td>
         <td>{{ r.tx.merchant }}<div class="muted small">{{ r.tx.description[:90] }}</div></td>
         <td>{{ r.tx.account }}</td>
         <td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>
-        <td class="small">{% if r.locked %}<span class="tag">set by you</span>{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
+        <td class="small">{% if r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
+        <td><button class="link chg" type="button">Change</button></td>
       </tr>
     {% endfor %}
     </tbody>
@@ -39,3 +42,30 @@
   {% else %}<p class="muted">No transactions match these filters.</p>{% endif %}
 </section>
 {% endblock %}
+{% block dialogs %}
+<dialog id="fix" aria-labelledby="fixtitle">
+  <form method="dialog" id="fixform">
+    <h2 id="fixtitle">Change category</h2>
+    <p id="fixwhat" class="muted"></p>
+    <label>New category
+      <select id="fixcat">
+        {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        <option value="__new__">+ New category…</option>
+      </select></label>
+    <div id="newwrap" hidden>
+      <label>Name <input id="newname" type="text" maxlength="60"></label>
+      <label>Counts as <select id="newkind"><option value="spending">spending</option><option value="income">income</option></select></label>
+    </div>
+    <fieldset id="scopes">
+      <legend>Apply to</legend>
+      <label><input type="radio" name="scope" value="this"> Only this transaction <span class="muted">(your decision; rules never change it)</span></label>
+      <label id="sc-merchant"><input type="radio" name="scope" value="merchant" checked> All from this merchant <span class="muted" id="cpname"></span></label>
+      <label><input type="radio" name="scope" value="contains"> Anything containing <input id="contains" type="text" maxlength="100" placeholder="text"></label>
+    </fieldset>
+    <div id="preview" class="preview" aria-live="polite"></div>
+    <p class="err" id="fixerr" role="alert"></p>
+    <div class="actions"><button class="btn" id="fixapply" type="submit">Apply</button> <button class="btn ghost" id="fixcancel" type="button">Cancel</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/corrections.js"></script>{% endblock %}

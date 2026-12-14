@@ -18,6 +18,8 @@
   </header>
   {% if demo %}<div class="demo-banner">Demo mode: this is synthetic sample data in a temporary database. Nothing here is yours, and it disappears when you stop the app. To use your own data, restart without <code>--demo</code>.</div>{% endif %}
   <main>{% block main %}{% endblock %}</main>
+  {% block dialogs %}{% endblock %}
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   {% block scripts %}{% endblock %}
 </body>
 </html>

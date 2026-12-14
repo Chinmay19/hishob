@@ -283,3 +283,77 @@ def test_manual_labels_show_as_set_by_you(web):
 def test_money_with_cents():
     from hishob.web.app import eur2
     assert [eur2(1234.5), eur2(-0.004), eur2(-35)] == ["€1,234.50", "€0.00", "-€35.00"]
+
+
+def post_json(web, path, body, token=None):
+    return web.client.post(path, json=body, headers={"X-CSRF-Token": web.token if token is None else token})
+
+
+def a_grocery(web):
+    from hishob.store import Store
+    with Store(web.db) as s:
+        labels = s.labels()
+        return next(i for i, tx in s.load_with_ids() if labels[i].label.category == "Groceries" and tx.counterparty_name.strip())
+
+
+def test_corrections_need_csrf_and_valid_input(web):
+    import_all(web)
+    body = {"scope": "this", "category": "Hobby", "txn_ids": [a_grocery(web)]}
+    assert post_json(web, "/corrections/apply", body, token="bad").status_code == 403
+    assert post_json(web, "/corrections/apply", {**body, "scope": "weird"}).status_code == 422
+    assert post_json(web, "/corrections/apply", {**body, "txn_ids": []}).status_code == 422
+    assert post_json(web, "/corrections/apply", {**body, "category": " "}).status_code == 422
+    assert post_json(web, "/corrections/apply", {**body, "txn_ids": [10**9]}).json()["detail"] == "Unknown transaction."
+
+
+def test_correct_preview_apply_and_undo_loop(web):
+    import_all(web)
+    i = a_grocery(web)
+    base = web.client.get("/category/Groceries").text
+    n = int(base.split("<small>")[1].split(" transaction")[0])
+    body = {"scope": "merchant", "category": "Weekly shop", "txn_ids": [i]}
+
+    p = post_json(web, "/corrections/preview", body).json()
+    assert p["count"] >= 1 and p["rows"][0]["to"] == "Weekly shop"
+    assert int(web.client.get("/category/Groceries").text.split("<small>")[1].split(" transaction")[0]) == n   # preview saved nothing
+
+    out = post_json(web, "/corrections/apply", body).json()
+    assert out["lines"] and out["undo"]
+    after = int(web.client.get("/category/Groceries").text.split("<small>")[1].split(" transaction")[0])
+    assert after == n - p["count"]
+    assert "your rule" in web.client.get("/category/Weekly%20shop").text
+    assert "Weekly shop" in web.client.get("/").text                                  # the dashboard follows at once
+
+    assert post_json(web, "/corrections/undo", {"token": "wrong"}).status_code == 409
+    assert post_json(web, "/corrections/undo", {"token": out["undo"]}).status_code == 200
+    assert int(web.client.get("/category/Groceries").text.split("<small>")[1].split(" transaction")[0]) == n
+    assert web.client.get("/category/Weekly%20shop").status_code == 404
+    assert post_json(web, "/corrections/undo", {"token": out["undo"]}).status_code == 409        # only once
+
+
+def test_bulk_change_sets_manual_labels_and_a_new_category_is_created_inline(web):
+    import_all(web)
+    from hishob.store import Store
+    with Store(web.db) as s:
+        ids = [i for i, sl in s.labels().items() if sl.label.category == "Groceries"][:3]
+    r = post_json(web, "/corrections/apply", {"scope": "this", "category": "Brand new", "txn_ids": ids, "new_kind": "spending"})
+    assert r.status_code == 200
+    page = web.client.get("/category/Brand%20new").text
+    assert "3 transactions" in page and page.count("set by you") == 3
+
+
+def test_category_page_has_the_dialog_and_wiring_without_inline_script(web):
+    import_all(web)
+    page = web.client.get("/category/Groceries").text
+    assert 'id="fix"' in page and "corrections.js" in page and 'id="bulkbar"' in page and 'class="link chg"' in page
+    assert "<script>" not in page and "onclick=" not in page
+    js = (Path(__file__).parent.parent / "hishob" / "web" / "static" / "corrections.js").read_text()
+    assert "innerHTML" not in js
+
+
+def test_category_names_with_slashes_work(web):
+    import_all(web)
+    i = a_grocery(web)
+    assert post_json(web, "/corrections/apply", {"scope": "this", "category": "Gifts/Cards", "txn_ids": [i]}).status_code == 200
+    assert web.client.get("/category/Gifts/Cards").status_code == 200
+    assert 'href="/category/Gifts/Cards"' in web.client.get("/").text

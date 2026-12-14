@@ -51,8 +51,9 @@ class Reclassification:
         return lines
 
 
-def reclassify(store: Store, classifier: Classifier, dry_run: bool = False) -> Reclassification:
-    """Label every transaction with the classifier. Existing unlocked labels are refreshed, locked ones are skipped."""
+def reclassify(store: Store, classifier: Classifier, dry_run: bool = False, only_reason: str | None = None) -> Reclassification:
+    """Label every transaction with the classifier. Existing unlocked labels are refreshed, locked ones are skipped.
+    With `only_reason` (e.g. 'rule:user:7') only labels that carry that reason are recomputed: what to do after deleting that rule."""
     result = Reclassification()
     existing = store.labels()
     to_write: list[tuple[int, Label]] = []
@@ -61,6 +62,8 @@ def reclassify(store: Store, classifier: Classifier, dry_run: bool = False) -> R
         old = existing.get(txn_id)
         if old and old.locked:
             result.locked += 1
+            continue
+        if only_reason is not None and not (old and old.label.reason == only_reason):
             continue
         new = classifier.label(tx)
         if old and old.label == new:

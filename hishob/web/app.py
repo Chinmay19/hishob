@@ -11,6 +11,7 @@ import tempfile
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 from urllib.parse import unquote, urlencode, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -18,10 +19,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
 
+from .. import corrections as fixes
 from ..accounts import AccountRegistry
 from ..analysis import analyse
-from ..classify import Classifier
 from ..config import Settings, load_settings
 from ..parsers import load_directory
 from ..reclassify import labelled_rows, labelled_transactions, reclassify
@@ -48,6 +50,18 @@ def eur2(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,.2f}"
 
 
+class CorrectionIn(BaseModel):
+    scope: Literal["this", "merchant", "contains"]
+    category: str = Field(max_length=200)
+    txn_ids: list[int] = Field(min_length=1, max_length=500)
+    text: str = Field("", max_length=200)
+    new_kind: Literal["spending", "income"] = "spending"
+
+
+class UndoIn(BaseModel):
+    token: str = Field(max_length=64)
+
+
 PAGE_SIZE = 50
 
 
@@ -69,9 +83,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         except FileNotFoundError:
             return None
 
-    def classifier(s: Settings | None) -> Classifier:
-        reg = s.registry if s else AccountRegistry({})
-        return Classifier(rules(), reg, s.owner_names if s else [])
+    def classifier(s: Settings | None, store: Store, extra: list | None = None):
+        """Rules made in the app first, then the rule files (see corrections.classifier_for)."""
+        return fixes.classifier_for(store, rules(), s.registry if s else AccountRegistry({}), s.owner_names if s else [], extra)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -96,7 +110,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     def dashboard(request: Request):
         s = settings()
         with Store(db_path) as store:
-            txs, unlabelled = labelled_transactions(store, classifier(s))
+            txs, unlabelled = labelled_transactions(store, classifier(s, store))
             files = store.files()
         if not txs:
             return page(request, "dashboard.html", analysis=None, unlabelled=0)
@@ -106,10 +120,11 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest,
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
-    @app.get("/category/{name}")
+    @app.get("/category/{name:path}")
     def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):
         with Store(db_path) as store:
-            rows = [r for r in labelled_rows(store, classifier(settings())) if r.tx.category == name]
+            rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.tx.category == name]
+            categories = fixes.category_kinds(store)
         if not rows:
             raise HTTPException(404, "No transactions in that category.")
         months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
@@ -123,8 +138,42 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         page_no = min(max(page_no, 1), pages)
         return page(request, "category.html", category_name=name, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
                     total=sum((r.tx.amount for r in shown), Decimal(0)), months=months, accounts=accounts,
-                    f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
+                    categories=categories, f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
                     query=lambda p: urlencode({k: v for k, v in {"month": month, "account": account, "q": q, "page_no": p}.items() if v}))
+
+    def run_correction(body: CorrectionIn, action: str):
+        s = settings()
+        c = fixes.Correction(body.scope, body.category, body.txn_ids, body.text, body.new_kind)
+        try:
+            with Store(db_path) as store:
+                make = lambda extra: classifier(s, store, extra)           # noqa: E731
+                if action == "preview":
+                    p = fixes.preview(store, make, c)
+                    return {"count": p.count, "rows": p.rows}
+                applied = fixes.apply(store, make, c)
+        except fixes.CorrectionError as e:
+            raise HTTPException(422, str(e)) from None
+        app.state.last = {"token": secrets.token_urlsafe(12), "applied": applied}
+        return {"lines": applied.lines, "undo": app.state.last["token"]}
+
+    @app.post("/corrections/preview")
+    def corrections_preview(body: CorrectionIn):
+        return run_correction(body, "preview")
+
+    @app.post("/corrections/apply")
+    def corrections_apply(body: CorrectionIn):
+        return run_correction(body, "apply")
+
+    @app.post("/corrections/undo")
+    def corrections_undo(body: UndoIn):
+        last = getattr(app.state, "last", None)
+        if not last or not hmac.compare_digest(last["token"].encode(), body.token.encode()):
+            raise HTTPException(409, "Nothing to undo (only the last change can be undone).")
+        s = settings()
+        with Store(db_path) as store:
+            fixes.undo(store, lambda extra: classifier(s, store, extra), last["applied"])
+        app.state.last = None
+        return {"ok": True}
 
     @app.get("/imports")
     def imports(request: Request):
@@ -164,7 +213,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                     raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
             with Store(db_path) as store:
                 results = store.import_loaded(loaded, s.registry)
-                reclassify(store, classifier(s))                 # new rows get labels; manual (locked) labels stay
+                reclassify(store, classifier(s, store))             # new rows get labels; manual (locked) labels stay
             return loaded, results
 
         loaded, results = await run_in_threadpool(work)

@@ -76,7 +76,7 @@ def test_web_app_explains_a_wrong_key(demo, tmp_path):
         pass
     (tmp_path / ".secret").write_text((b"x" * 32).hex())
     r = TestClient(create_app(db, demo.dir / "demo.env", rules=lambda: demo.rules), base_url="http://127.0.0.1:8000").get("/")
-    assert r.status_code == 500 and "different secret key" in r.text
+    assert r.status_code == 500 and "different secret key" in r.text and str(tmp_path) not in r.text
 
 
 # ------------------------------------------------------------------ #2 counterparty in the fingerprint
@@ -136,6 +136,14 @@ def test_upgrading_keeps_rows_and_labels_and_re_imports_add_nothing(tmp_path):
         s.import_file("b.csv", "b", "bunq", [bob, alice], REG)
         assert names(s) == ["Alice", "Bob", "Cafe"]
         assert s.conn.execute("SELECT value FROM meta WHERE key = 'key_check'").fetchone()
+
+
+def test_upgrading_a_database_with_rows_but_a_lost_secret_is_refused(tmp_path):
+    db = tmp_path / "h.db"
+    _version_2_db(db, [(tx(6, "-3.50", "Cafe", "coffee"), "", 0)])          # no .secret next to it
+    with pytest.raises(WrongKeyError):
+        Store(db)
+    assert not (tmp_path / ".secret").exists()
 
 
 def test_upgrading_keeps_genuine_duplicates_numbered_so_re_imports_match(tmp_path):

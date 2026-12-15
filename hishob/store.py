@@ -127,7 +127,7 @@ class Store:
             self.conn.execute("INSERT INTO meta(key, value) VALUES ('key_check', ?)", (check,))
 
     def _wrong_key_message(self) -> str:
-        return (f"{self.path.name} was made with a different secret key than {self.path.with_name('.secret')}. "
+        return (f"{self.path.name} was made with a different secret key than the .secret file next to it. "
                 "Restore the original .secret file from your backup. Importing with another key would store every "
                 "transaction twice, so the database was not opened.")
 

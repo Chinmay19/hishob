@@ -33,6 +33,10 @@ CREATE TABLE labels(
     locked     INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1)),
     updated_at TEXT NOT NULL
 );
+CREATE TABLE meta(
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE rules(
     id         INTEGER PRIMARY KEY,
     priority   INTEGER NOT NULL,

@@ -300,6 +300,41 @@ class Store:
                 [(i, int(one_off), note) for i in txn_ids])
             self.conn.execute("DELETE FROM annotations WHERE one_off = 0 AND event = '' AND note = ''")
 
+    # ------------------------------------------------------------ context profile (B4)
+    def profile_items(self) -> list:
+        from .profile import ProfileItem
+        return [ProfileItem(r["id"], r["type"], r["name"], r["pattern"], r["category"], r["kind"],
+                            from_cents(r["amount_cents"]) if r["amount_cents"] is not None else None, r["tolerance_pct"],
+                            r["day_from"], r["day_to"], r["account"], r["person_id"])
+                for r in self.conn.execute("SELECT * FROM profile_items ORDER BY type, id")]
+
+    def add_profile_item(self, type_: str, name: str, pattern: str, category: str, kind: str, amount: Decimal | None,
+                         tolerance_pct: float, day_from: int | None, day_to: int | None, account: str, person_id: int | None) -> int:
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO profile_items(type, name, pattern, category, kind, amount_cents, tolerance_pct, day_from, day_to, "
+                "account, person_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (type_, name, pattern, category, kind, to_cents(amount) if amount is not None else None, tolerance_pct,
+                 day_from, day_to, account, person_id, now))
+        return int(cur.lastrowid)
+
+    def delete_profile_item(self, item_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM profile_items WHERE id = ?", (item_id,))
+
+    def investing_target(self) -> Decimal | None:
+        r = self.conn.execute("SELECT value FROM meta WHERE key = 'investing_target_cents'").fetchone()
+        return from_cents(int(r["value"])) if r else None
+
+    def set_investing_target(self, amount: Decimal | None) -> None:
+        with self.conn:
+            if amount is None:
+                self.conn.execute("DELETE FROM meta WHERE key = 'investing_target_cents'")
+            else:
+                self.conn.execute("INSERT INTO meta(key, value) VALUES ('investing_target_cents', ?) "
+                                  "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(to_cents(amount)),))
+
     # ------------------------------------------------------------ rules made in the app
     def user_rules(self) -> list[Rule]:
         """Rules created in the app, newest first. They are checked before the rules in rules.toml."""

@@ -30,7 +30,7 @@ def classifier_for(store: Store, file_rules: list[Rule], registry: AccountRegist
                    extra: list[Rule] | None = None) -> Classifier:
     """Rules made in the app first, then the rule files. Every place that classifies must build its classifier this way,
     or a reclassify would undo the user's rules."""
-    return Classifier([*(extra or []), *store.user_rules(), *file_rules], registry, owner_names)
+    return Classifier([*(extra or []), *store.user_rules(), *file_rules], registry, owner_names, store.profile_items())
 
 
 def category_kinds(store: Store) -> dict[str, str]:

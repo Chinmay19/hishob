@@ -79,6 +79,21 @@ class Life:
     def _event(r: sqlite3.Row) -> Event:
         return Event(r["id"], r["name"], r["date_from"], r["date_to"], r["kind"])
 
+    # ------------------------------------------------------------ people
+    def create_person(self, display_name: str) -> int:
+        """A person, found by name (case ignored) or created."""
+        name = " ".join((display_name or "").split())
+        if not name or len(name) > MAX_NAME or any(ord(c) < 32 for c in name):
+            raise LifeError(f"Give the person a name of 1 to {MAX_NAME} characters.")
+        r = self.conn.execute("SELECT id FROM people WHERE display_name = ? COLLATE NOCASE", (name,)).fetchone()
+        if r:
+            return int(r["id"])
+        with self.conn:
+            return int(self.conn.execute("INSERT INTO people(display_name) VALUES (?)", (name,)).lastrowid)
+
+    def people(self) -> dict[int, str]:
+        return {r["id"]: r["display_name"] for r in self.conn.execute("SELECT id, display_name FROM people ORDER BY display_name")}
+
     # ------------------------------------------------------------- links
     def link(self, from_type: str, from_id: int, to_type: str, to_id: int, kind: str) -> None:
         with self.conn:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -55,14 +56,14 @@ class Reclassification:
 
 
 def reclassify(store: Store, classifier: Classifier, dry_run: bool = False, only_reason: str | None = None,
-               relink: bool = False, only_unlabelled: bool = False) -> Reclassification:
+               relink: bool = False, only_unlabelled: bool = False, relinked_ids: Iterable[int] = ()) -> Reclassification:
     """Label every transaction with the classifier. Existing unlocked labels are refreshed, locked ones are skipped.
     With `only_reason` (e.g. 'rule:user:7') only labels that carry that reason are recomputed: what to do after deleting that rule.
     With `relink` it first re-links stored rows to the classifier's accounts (see `Store.relink`), so an .env fix needs no
     CSV; a dry run rolls that back too. With `only_unlabelled` only rows without a label, or just re-linked, are labelled:
-    what an import does, so it never undoes an earlier `reclassify --rules`."""
+    what an import does, so it never undoes an earlier `reclassify --rules`. `relinked_ids` adds rows an import re-linked."""
     result = Reclassification()
-    relinked = set(store.relink(classifier.registry)) if relink else set()
+    relinked = set(relinked_ids) | (set(store.relink(classifier.registry)) if relink else set())
     result.relinked = len(relinked)
     existing = store.labels()
     to_write: list[tuple[int, Label]] = []

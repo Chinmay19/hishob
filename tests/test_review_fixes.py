@@ -77,7 +77,25 @@ def test_a_stale_link_is_kept_only_when_a_plain_number_alias_cannot_be_proven(tm
         assert len(s.relink(moved)) == 1 and own_links(s) == [""]                  # provably not POT any more: unlinked
 
 
-def test_cli_import_labels_rows_and_applies_an_env_fix(demo, tmp_path, capsys):
+def _own_account_labels(db) -> int:
+    with Store(db) as s:
+        return sum(1 for sl in s.labels().values() if sl.label.reason == "own-account")
+
+
+@pytest.mark.parametrize("second_step", ["import", "reclassify"])
+def test_an_env_fix_relabels_stored_rows_on_the_next_import_or_reclassify(demo, tmp_path, second_step):
+    db, src = tmp_path / "h.db", ["--input", str(demo.dir)]
+    partial = tmp_path / "partial.env"                  # the same synthetic env with one account forgotten
+    partial.write_text("".join(line for line in (demo.dir / "demo.env").read_text().splitlines(keepends=True)
+                               if not line.startswith("ACCOUNT_SAVINGS_POT=")))
+    assert main(["import", *src, "--env", str(partial), "--db", str(db)]) == 0
+    before = _own_account_labels(db)
+    args = src if second_step == "import" else []
+    assert main([second_step, *args, "--env", str(demo.dir / "demo.env"), "--db", str(db)]) == 0
+    assert _own_account_labels(db) > before
+
+
+def test_cli_import_labels_rows_and_keeps_labels_from_extra_rules(demo, tmp_path, capsys):
     db = tmp_path / "h.db"
     assert main(["import", "--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--db", str(db)]) == 0
     assert "new labels" in capsys.readouterr().out

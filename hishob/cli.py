@@ -104,8 +104,8 @@ def cmd_import(argv: list[str]) -> int:
     loaded = load_directory(args.input, settings.registry)
     with Store(args.db) as store:
         results = store.import_loaded(loaded, settings.registry)
-        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True,
-                             only_unlabelled=not args.rules)   # label new rows, apply an .env fix; --rules refreshes all
+        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True, only_unlabelled=not args.rules,
+                             relinked_ids=[i for r in results for i in r.relinked_ids])   # label new rows, apply an .env fix; --rules refreshes all
         total, first, last = store.summary()
         unmapped = store.unmapped_accounts()
     for r in results:

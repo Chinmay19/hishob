@@ -91,12 +91,22 @@ def _apply(client, token, body):
     return client.post("/corrections/apply", json={"text": "", "new_kind": "spending", **body}, headers={"X-CSRF-Token": token})
 
 
-def test_accepting_a_nameless_group_labels_exactly_those_rows(web, monkeypatch):
-    client, token = web
-    item = next(i for i in client.get("/inbox/items").json()["items"] if i["kind"] == "uncategorised")
-    r = _apply(client, token, {"scope": "this", "category": "Dining out", "txn_ids": item["txn_ids"]})
-    assert r.status_code == 200
-    assert item["key"] not in {i["key"] for i in client.get("/inbox/items").json()["items"]}
+def test_accepting_a_nameless_group_labels_exactly_those_rows(demo, tmp_path):
+    from hishob.accounts import AccountRegistry
+    from hishob.store import Store
+    db = tmp_path / "w.db"
+    nameless = [Transaction(date=date(2026, 1, d), amount=D("-3.00"), account="M", source="bunq", description="MYSTERY KIOSK",
+                            source_file="a.csv", account_number="NL00BUNQ0000000001") for d in (3, 4)]
+    with Store(db) as s:
+        s.import_file("a.csv", "a", "bunq", nameless, AccountRegistry({}))
+    client = TestClient(create_app(db, demo.dir / "demo.env", rules=lambda: []), base_url="http://127.0.0.1:8000")
+    token = client.get("/imports").text.split('name="csrf-token" content="')[1].split('"')[0]
+    (item,) = client.get("/inbox/items").json()["items"]
+    assert not item["has_name"] and item["count"] == 2
+    assert _apply(client, token, {"scope": "this", "category": "Dining out", "txn_ids": item["txn_ids"]}).status_code == 200
+    assert client.get("/inbox/items").json()["items"] == []
+    with Store(db) as s:
+        assert {sl.label.category for sl in s.labels().values()} == {"Dining out"}
 
 
 def test_accepting_unclear_income_moves_it_out_of_the_queue(demo, tmp_path):

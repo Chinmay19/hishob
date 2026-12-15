@@ -2,13 +2,16 @@
 (() => {
   const token = document.querySelector('meta[name="csrf-token"]').content;
   const $ = (id) => document.getElementById(id);
-  // skip: this browser session; later: kept. Only SHA-256 hashes of the item keys are stored, never merchant names,
-  // and entries whose item has left the queue are pruned on every refresh.
+  // skip: this browser session; later: kept. Only salted SHA-256 hashes of the item keys are stored (no merchant names in
+  // plain text; the random salt stops precomputed lookups), and entries whose item has left the queue are pruned.
+  const SALT = localStorage.getItem("hishob.inbox.salt") || (() => {
+    const s = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("hishob.inbox.salt", s); return s; })();
   const SKIP = "hishob.inbox.skip", LATER = "hishob.inbox.later";
   const load = (store, k) => new Set(JSON.parse(store.getItem(k) || "[]"));
   const save = (store, k, set) => store.setItem(k, JSON.stringify([...set]));
   async function hash(text) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SALT + "|" + text));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   let data = {items: [], categories: {}};
@@ -81,7 +84,13 @@
 
   function park(i, store, key) { const s = load(store, key); s.add(i.key); save(store, key, s); render(); }
 
+  let busy = false;                                   // one change at a time: a repeated key press must not re-apply a stale item
   async function accept(i, category) {
+    if (busy) return;
+    busy = true;
+    try { await acceptNow(i, category); } finally { busy = false; }
+  }
+  async function acceptNow(i, category) {
     const body = i.has_name ? {scope: "merchant", category, txn_ids: [i.example_id], text: "", new_kind: "spending"}
                             : {scope: "this", category, txn_ids: i.txn_ids, text: "", new_kind: "spending"};
     try { const out = await post("/corrections/apply", body); await refresh(); toast(out.lines, out.undo); }

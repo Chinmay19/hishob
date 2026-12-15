@@ -1,4 +1,5 @@
 """B5: integrity checks. Synthetic demo data only; each test damages a copy of it in one specific way."""
+import itertools
 import random
 import re
 from dataclasses import replace
@@ -6,7 +7,7 @@ from datetime import date
 from decimal import Decimal as D
 
 from hishob import integrity
-from hishob.models import CARD_PAYMENT
+from hishob.models import CARD_PAYMENT, Transaction
 
 
 def txs(demo):
@@ -24,6 +25,29 @@ def test_row_order_within_a_day_never_causes_a_balance_alarm(demo):
     rows = txs(demo)
     random.Random(1).shuffle(rows)                                 # check() sorts by date only, so days come out shuffled
     assert integrity.check(rows).ok
+
+
+def _abn(day, amount, end):
+    return Transaction(date=date(2026, 1, day), amount=D(amount.replace(",", ".")), account="CURRENT", source="abn", ref=end)
+
+
+def test_several_rows_on_one_day_pass_in_any_order_and_a_break_after_them_is_found():
+    day1 = [_abn(1, "-10,00", "90,00"), _abn(1, "-20,00", "70,00"), _abn(1, "5,00", "75,00")]   # opening 100
+    day2 = [_abn(2, "-5,00", "70,00")]
+    for perm in itertools.permutations(day1):
+        assert integrity.check([*perm, *day2]).ok
+        broken = integrity.check([*perm, _abn(2, "-5,00", "60,00")])                               # a row of -10 is missing
+        assert [f.check for f in broken.findings] == ["balance"]
+
+
+def test_a_day_with_an_unreadable_balance_is_skipped_not_flagged():
+    rows = [_abn(1, "-10,00", "90,00"), _abn(2, "-5,00", ""), _abn(3, "-1,00", "84,00")]
+    assert integrity.check(rows).ok
+
+
+def test_the_all_clear_names_only_checks_that_ran():
+    assert integrity.check([]).all_clear() == "No bank balances or card repayments to check."
+    assert integrity.check([_abn(1, "-10,00", "90,00")]).all_clear() == "Balances follow on."
 
 
 def test_a_missing_abn_row_breaks_the_balance_chain_at_that_date(demo):
@@ -54,11 +78,12 @@ def test_a_missing_bank_payment_leaves_the_card_repayment_unmatched(demo):
     assert len(found) == 1 and "has no bank payment" in found[0].text
 
 
-def test_the_first_and_last_card_payment_outside_the_shared_window_are_not_flagged(demo):
+def test_card_payments_outside_the_shared_window_are_not_flagged(demo):
     rows = txs(demo)
     bank_side = sorted((t for t in rows if t.kind == CARD_PAYMENT and t.source != "amex"), key=lambda t: t.date)
     late = replace(bank_side[-1], date=date(2026, 3, 2), amount=D("-99.00"))      # after the card data ends
-    assert integrity.check(rows + [late]).ok
+    early = replace(bank_side[0], date=date(2024, 10, 2), amount=D("-77.00"))     # before the card data starts
+    assert integrity.check([early, *rows, late]).ok
 
 
 def test_two_months_without_rows_is_a_coverage_note_not_a_warning(demo):

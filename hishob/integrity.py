@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -42,6 +42,13 @@ class Coverage:
 class Integrity:
     findings: list[Finding] = field(default_factory=list)
     coverage: list[Coverage] = field(default_factory=list)
+    ran: list[str] = field(default_factory=list)       # checks that had data to look at: balance, card
+
+    def all_clear(self) -> str:
+        """A sentence that claims only what was actually checked."""
+        parts = {"balance": "balances follow on", "card": "card repayments match bank payments"}
+        done = [parts[c] for c in self.ran if c in parts]
+        return (", ".join(done).capitalize() + ".") if done else "No bank balances or card repayments to check."
 
     @property
     def warnings(self) -> list[Finding]:
@@ -63,10 +70,18 @@ def _balance(t: Transaction) -> Decimal | None:
         return None
 
 
+def _day_closing(rows: list[Transaction], ends: list[Decimal]) -> Decimal | None:
+    """The day's closing balance without relying on row order: the end balance that is no other row's start balance."""
+    starts = Counter(e - t.amount for t, e in zip(rows, ends))
+    left = Counter(ends) - starts
+    return next(iter(left)) if len(left) == 1 and sum(left.values()) == 1 else None
+
+
 def balance_chain(txs: list[Transaction]) -> list[Finding]:
+    """Days with a row whose balance cannot be read are skipped, and the chain restarts after them."""
     days: dict[str, dict[date, list[Transaction]]] = defaultdict(lambda: defaultdict(list))
     for t in txs:
-        if t.source == "abn" and _balance(t) is not None:
+        if t.source == "abn":
             days[t.account][t.date].append(t)
     out = []
     for account, by_day in days.items():
@@ -75,17 +90,20 @@ def balance_chain(txs: list[Transaction]) -> list[Finding]:
         for day in sorted(by_day):
             rows = by_day[day]
             ends = [_balance(t) for t in rows]
+            if any(e is None for e in ends):
+                closing, prev_day = None, day
+                continue
             if closing is not None:
                 expected = closing + sum((t.amount for t in rows), Decimal(0))
-                if expected not in ends:
+                if expected in ends:
+                    closing = expected
+                else:
                     out.append(Finding("balance", WARN,
                                        f"{pretty(account)}: the balance does not follow on between {prev_day} and {day}; "
                                        "rows may be missing there (import an export that covers those dates)."))
-                    closing = ends[-1]
-                else:
-                    closing = expected
+                    closing = _day_closing(rows, ends)
             else:
-                closing = ends[-1]
+                closing = _day_closing(rows, ends)
             prev_day = day
     return out
 
@@ -134,6 +152,9 @@ def check(txs: list[Transaction], unmapped=(), gap_days: int = GAP_DAYS) -> Inte
     txs = sorted(txs, key=lambda t: t.date)            # stable: rows of one day keep their file order
     cov, gaps = coverage(txs, gap_days)
     findings = balance_chain(txs) + card_reconciliation(txs) + gaps
+    ran = [name for name, has in [("balance", any(t.source == "abn" for t in txs)),
+                                  ("card", any(t.kind == CARD_PAYMENT and t.source == "amex" for t in txs)
+                                   and any(t.kind == CARD_PAYMENT and t.source != "amex" for t in txs))] if has]
     findings += [Finding("unmapped", WARN, f"Account …{u.lstrip('…')} is not in your env file: add it as ACCOUNT_<NAME>=… "
                                            "so transfers to and from it are recognised.") for u in sorted(unmapped)]
-    return Integrity(findings, cov)
+    return Integrity(findings, cov, ran)

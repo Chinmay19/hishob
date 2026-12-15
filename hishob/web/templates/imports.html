@@ -30,7 +30,7 @@
 {% if total %}
 <section class="card" id="checks">
   <h2>Integrity checks</h2>
-  {% if checks.ok %}<p class="notice">Balances follow on, card repayments match bank payments{% if checks.findings %}, with a few notes below{% endif %}.</p>{% endif %}
+  {% if checks.ok %}<p class="notice">{{ checks.all_clear() }}{% if checks.findings %} A few notes below.{% endif %}</p>{% endif %}
   {% if checks.findings %}
   <ul class="results">{% for f in checks.findings %}<li class="{{ 'warn' if f.level == 'warn' else '' }}">{{ f.text }}</li>{% endfor %}</ul>
   {% endif %}

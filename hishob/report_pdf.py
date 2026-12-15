@@ -209,7 +209,7 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
         for f in checks.findings:
             s.append(Paragraph(esc(("Warning: " if f.level == "warn" else "Note: ") + f.text), SMALL))
     else:
-        s.append(Paragraph("Integrity checks: balances follow on, card repayments match bank payments, no long gaps.", SMALL))
+        s.append(Paragraph(esc("Integrity checks: " + checks.all_clear()), SMALL))
     s.append(Spacer(1, 6))
     if a.uncategorised:
         share = f"{a.uncategorised_total / a.spending:.1%}" if a.spending else "0%"

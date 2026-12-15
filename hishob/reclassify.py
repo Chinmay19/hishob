@@ -55,14 +55,15 @@ class Reclassification:
 
 
 def reclassify(store: Store, classifier: Classifier, dry_run: bool = False, only_reason: str | None = None,
-               relink: bool = False) -> Reclassification:
+               relink: bool = False, only_unlabelled: bool = False) -> Reclassification:
     """Label every transaction with the classifier. Existing unlocked labels are refreshed, locked ones are skipped.
     With `only_reason` (e.g. 'rule:user:7') only labels that carry that reason are recomputed: what to do after deleting that rule.
     With `relink` it first re-links stored rows to the classifier's accounts (see `Store.relink`), so an .env fix needs no
-    CSV; a dry run rolls that back too."""
+    CSV; a dry run rolls that back too. With `only_unlabelled` only rows without a label, or just re-linked, are labelled:
+    what an import does, so it never undoes an earlier `reclassify --rules`."""
     result = Reclassification()
-    if relink:
-        result.relinked = store.relink(classifier.registry)
+    relinked = set(store.relink(classifier.registry)) if relink else set()
+    result.relinked = len(relinked)
     existing = store.labels()
     to_write: list[tuple[int, Label]] = []
     for txn_id, tx in store.load_with_ids():
@@ -72,6 +73,8 @@ def reclassify(store: Store, classifier: Classifier, dry_run: bool = False, only
             result.locked += 1
             continue
         if only_reason is not None and not (old and old.label.reason == only_reason):
+            continue
+        if only_unlabelled and old and txn_id not in relinked:
             continue
         new = classifier.label(tx)
         if old and old.label == new:

@@ -164,18 +164,18 @@ class Store:
             by_file.setdefault(t.source_file, []).append(t)
         return [self.import_file(f.name, f.sha256, f.source, by_file.get(f.name, []), registry) for f in loaded.files]
 
-    def relink(self, registry: AccountRegistry) -> int:
+    def relink(self, registry: AccountRegistry) -> list[int]:
         """Re-derive `counterparty_own` for every stored row from its keyed counterparty hash, so a fixed .env takes
-        effect without the original CSV. Returns how many rows changed; the caller commits (or rolls back for a dry run).
+        effect without the original CSV. Returns the ids of the rows that changed; the caller commits (or rolls back for a dry run).
 
         A hash that matches one of your accounts sets the link. A row that matches nothing is unlinked, except when its
         alias has a number registered as plain digits: the IBAN form of that number cannot be hashed from the .env alone,
         and import already linked those rows. An empty registry (no .env) changes nothing."""
         if not registry:
-            return 0
+            return []
         by_hash = {self._hmac(form): alias for form, alias in registry.known_forms().items()}
         unprovable = registry.plain_number_aliases()
-        changed = 0
+        changed: list[int] = []
         rows = self.conn.execute("SELECT id, counterparty_hash, counterparty_own FROM transactions "
                                  "WHERE counterparty_hash <> ''").fetchall()
         for r in rows:
@@ -183,7 +183,7 @@ class Store:
             new = by_hash.get(r["counterparty_hash"]) or (own if own in unprovable else "")
             if new != own:
                 self.conn.execute("UPDATE transactions SET counterparty_own = ? WHERE id = ?", (new, r["id"]))
-                changed += 1
+                changed.append(r["id"])
         return changed
 
     # --------------------------------------------------------------- read

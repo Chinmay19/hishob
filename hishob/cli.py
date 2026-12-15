@@ -93,7 +93,7 @@ def cmd_import(argv: list[str]) -> int:
     _add_common(ap, True)
     ap.add_argument("--db", type=Path, default=DEFAULT_DB, help=f"database file (default: {DEFAULT_DB.relative_to(ROOT)})")
     ap.add_argument("--rules", "-r", type=Path, action="append", default=[],
-                    help="extra rules TOML, as for `reclassify` (unlocked labels are refreshed from these rules); repeatable")
+                    help="extra rules TOML, as for `reclassify`; given, every unlocked label is refreshed, otherwise only new and re-linked rows are labelled; repeatable")
     args = ap.parse_args(argv)
     settings = _load_env(args.env)
     if settings is None:
@@ -104,7 +104,8 @@ def cmd_import(argv: list[str]) -> int:
     loaded = load_directory(args.input, settings.registry)
     with Store(args.db) as store:
         results = store.import_loaded(loaded, settings.registry)
-        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True)   # label new rows, apply an .env fix to old ones
+        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True,
+                             only_unlabelled=not args.rules)   # label new rows, apply an .env fix; --rules refreshes all
         total, first, last = store.summary()
         unmapped = store.unmapped_accounts()
     for r in results:

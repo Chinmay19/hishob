@@ -56,15 +56,15 @@ def test_dry_run_shows_the_relink_but_saves_nothing(tmp_path):
 def test_a_plain_account_number_matches_an_iban_registered_later(tmp_path):
     with Store(tmp_path / "h.db", secret=b"k" * 32) as s:
         s.import_file("a.csv", "a", "abn", [tx(7, "-100.00", "Me", cp="123456789")], REG)
-        assert s.relink(REG_FIXED) == 1 and own_links(s) == ["POT"]
+        assert len(s.relink(REG_FIXED)) == 1 and own_links(s) == ["POT"]
 
 
 def test_removing_an_account_from_env_unlinks_it_but_a_missing_env_changes_nothing(tmp_path):
     with Store(tmp_path / "h.db", secret=b"k" * 32) as s:
         s.import_file("a.csv", "a", "bunq", [tx(7, "-100.00", "Me", cp=POT)], REG_FIXED)
         assert own_links(s) == ["POT"]
-        assert s.relink(AccountRegistry({})) == 0 and own_links(s) == ["POT"]
-        assert s.relink(REG) == 1 and own_links(s) == [""]
+        assert s.relink(AccountRegistry({})) == [] and own_links(s) == ["POT"]
+        assert len(s.relink(REG)) == 1 and own_links(s) == [""]
 
 
 def test_a_stale_link_is_kept_only_when_a_plain_number_alias_cannot_be_proven(tmp_path):
@@ -73,8 +73,8 @@ def test_a_stale_link_is_kept_only_when_a_plain_number_alias_cannot_be_proven(tm
     with Store(tmp_path / "h.db", secret=b"k" * 32) as s:
         s.import_file("a.csv", "a", "bunq", [tx(7, "-100.00", "Me", cp=POT)], digits)
         assert own_links(s) == ["POT"]
-        assert s.relink(digits) == 0 and own_links(s) == ["POT"]             # IBAN form of a plain number: kept
-        assert s.relink(moved) == 1 and own_links(s) == [""]                  # provably not POT any more: unlinked
+        assert s.relink(digits) == [] and own_links(s) == ["POT"]             # IBAN form of a plain number: kept
+        assert len(s.relink(moved)) == 1 and own_links(s) == [""]                  # provably not POT any more: unlinked
 
 
 def test_cli_import_labels_rows_and_applies_an_env_fix(demo, tmp_path, capsys):
@@ -87,6 +87,9 @@ def test_cli_import_labels_rows_and_applies_an_env_fix(demo, tmp_path, capsys):
     extra.write_text('[[rule]]\nmatch = ["a"]\ncategory = "Synthetic test category"\n')
     assert main(["import", "--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--db", str(db), "--rules", str(extra)]) == 0
     with Store(db) as s:
+        assert any(sl.label.category == "Synthetic test category" for sl in s.labels().values())
+    assert main(["import", "--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--db", str(db)]) == 0
+    with Store(db) as s:                                 # no --rules: an import never undoes an earlier --rules run
         assert any(sl.label.category == "Synthetic test category" for sl in s.labels().values())
 
 
@@ -112,7 +115,9 @@ def _t(day, amount, kind, category):
     [_t(3, "-50", "spending", "Shopping"), _t(4, "50", "spending", "Travel")],               # refunds cancel spending
 ], ids=["only-income", "refunds-cancel-spending"])
 def test_reports_without_net_spending_do_not_crash(rows):
-    charts.category_bars(analyse(rows))
+    a = analyse(rows)                                  # builds the observations too
+    assert a.observations and not any("Biggest category" in o for o in a.observations)
+    charts.category_bars(a)
 
 
 def test_dashboard_renders_with_only_income(demo, tmp_path):

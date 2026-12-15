@@ -23,9 +23,11 @@ from pydantic import BaseModel, Field
 
 from .. import corrections as fixes
 from .. import integrity
+from .. import oneoffs as once
 from ..accounts import AccountRegistry
-from ..analysis import analyse
+from ..analysis import EVERYTHING, HABITS, analyse
 from ..config import Settings, load_settings
+from ..core.life import Life, LifeError
 from ..parsers import load_directory
 from ..reclassify import labelled_rows, labelled_transactions, reclassify
 from ..store import Store, WrongKeyError
@@ -61,6 +63,13 @@ class CorrectionIn(BaseModel):
 
 class UndoIn(BaseModel):
     token: str = Field(max_length=64)
+
+
+class OneOffIn(BaseModel):
+    txn_ids: list[int] = Field(min_length=1, max_length=20_000)
+    one_off: bool = True
+    note: str = Field("", max_length=400)
+    event: str = Field("", max_length=200)
 
 
 PAGE_SIZE = 50
@@ -111,19 +120,61 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     def page(request: Request, name: str, status: int = 200, **ctx):
         return templates.TemplateResponse(request, name, {"csrf": token, "demo": demo, **ctx}, status_code=status)
 
+    life_path = db_path.with_name("life.db")             # the shared core (G1): reached only through its service API
+
     @app.get("/")
-    def dashboard(request: Request):
+    def dashboard(request: Request, view: str = EVERYTHING):
+        view = HABITS if view == HABITS else EVERYTHING
         s = settings()
         with Store(db_path) as store:
-            txs, unlabelled = labelled_transactions(store, classifier(s, store))
+            rows = labelled_rows(store, classifier(s, store))
             files = store.files()
-        if not txs:
+        if not rows:
             return page(request, "dashboard.html", analysis=None, unlabelled=0)
-        a = analyse(txs, files)
+        unlabelled = sum(1 for r in rows if not r.stored)
+        a = analyse([r.tx for r in rows], files, view=view)
+        with Life(life_path) as life:
+            names = {e.id: e.name for e in life.events()}
+            ev_of = {t: names.get(e, "") for t, e in once.events_by_txn(life).items()}
+        ids = {id(r.tx): r.txn_id for r in rows}
+        one_offs = [(ids[id(t)], t, ev_of.get(ids[id(t)], "")) for t in a.one_offs]
+        recurring = {r.merchant for r in analyse([r.tx for r in rows], view=HABITS).recurring}
+        by_id = {r.txn_id: r for r in rows}
+        suggestions = [(by_id[x.txn_id], x.reason) for x in
+                       once.suggest(rows, recurring, s.one_off_min if s else once.MIN_AMOUNT, s.one_off_factor if s else once.FACTOR)][:10]
         top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
-        return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest,
+        return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
+                    one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
+
+    @app.post("/oneoffs")
+    def set_one_off(body: OneOffIn):
+        try:
+            with Store(db_path) as store, Life(life_path) as life:
+                once.mark(store, life, body.txn_ids, body.one_off, body.note, body.event)
+        except (once.OneOffError, LifeError) as e:
+            raise HTTPException(422, str(e)) from None
+        n = len(body.txn_ids)
+        return {"lines": [f"{n} transaction{'s' if n != 1 else ''} {'marked one-off' if body.one_off else 'back in your habits'}"
+                          + (f" ({body.event.strip()})" if body.one_off and body.event.strip() else "") + "."]}
+
+    @app.get("/events")
+    def events_page(request: Request):
+        with Life(life_path) as life:
+            evs = [(e, len(once.event_txn_ids(life, e.id))) for e in life.events()]
+        return page(request, "events.html", events=evs)
+
+    @app.get("/events/{event_id}")
+    def event_page(request: Request, event_id: int):
+        with Life(life_path) as life:
+            ev = life.event(event_id)
+            ids = set(once.event_txn_ids(life, event_id)) if ev else set()
+        if not ev:
+            return page(request, "missing.html", status=404, category_name="that event")
+        with Store(db_path) as store:
+            rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.txn_id in ids]
+        return page(request, "event.html", event=ev, rows=rows, total=sum((r.tx.amount for r in rows), Decimal(0)))
 
     @app.get("/category/{name:path}")
     def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):

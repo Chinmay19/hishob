@@ -30,6 +30,7 @@ class Transaction:
     category: str = ""
     merchant: str = ""
     counterparty_own: str = ""   # alias if the counterparty is one of your own accounts
+    one_off: bool = False         # flagged by you (B3): left out of the Habits view
 
     @property
     def month(self) -> str:

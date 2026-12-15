@@ -1,0 +1,15 @@
+<dialog id="oneoff" aria-labelledby="oneofftitle">
+  <form method="dialog" id="oneoffform">
+    <h2 id="oneofftitle">One-off</h2>
+    <p id="oneoffwhat" class="muted"></p>
+    <p class="small muted">A one-off stays in Everything but is left out of Habits: averages, charts, recurring payments and the savings rate.</p>
+    <label>Event <span class="muted">(optional, e.g. a trip)</span>
+      <input id="oneoffevent" type="text" maxlength="80" list="eventnames" placeholder="Lisbon trip"></label>
+    <datalist id="eventnames">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist>
+    <label>Note <span class="muted">(optional)</span> <input id="oneoffnote" type="text" maxlength="200"></label>
+    <p class="err" id="oneofferr" role="alert"></p>
+    <div class="actions"><button class="btn" id="oneoffsave" type="button">Mark one-off</button>
+      <button class="btn ghost" id="oneoffclear" type="button" hidden>Back in habits</button>
+      <button class="btn ghost" value="cancel" type="submit">Cancel</button></div>
+  </form>
+</dialog>

@@ -6,6 +6,10 @@
 <section class="card empty"><h2>No transactions yet</h2><p>Import your bank exports to see your spending. <a class="btn" href="/imports">Go to Imports</a></p></section>
 {% else %}
 <h1>Dashboard <small>{{ analysis.start }} to {{ analysis.end }} · {{ "{:,}".format(analysis.n_transactions) }} transactions</small></h1>
+<nav class="toggle" aria-label="View">
+  <a href="/?view=everything" {% if view == "everything" %}aria-current="page"{% endif %}>Everything</a>
+  <a href="/?view=habits" {% if view == "habits" %}aria-current="page"{% endif %}>Habits <span class="muted">(without one-offs)</span></a>
+</nav>
 {% if unlabelled %}<p class="notice">{{ unlabelled }} transactions have no saved label yet (shown classified on the fly). Importing a file saves labels.</p>{% endif %}
 <section class="kpis">
   <div class="kpi"><span>Income</span><strong>{{ analysis.income|eur }}</strong></div>
@@ -25,6 +29,22 @@
     {% endfor %}
   </table>
 </section>
+<section class="card" id="oneoffs">
+  <h2>One-offs <small>{{ analysis.one_off_spending|eur }} spending{% if analysis.one_off_income %} · {{ analysis.one_off_income|eur }} income{% endif %}{% if view == "habits" %} · left out of the numbers above{% else %} · included above{% endif %}</small></h2>
+  {% if one_offs %}
+  <table class="txns">
+    <thead><tr><th>Date</th><th>Merchant</th><th>Event</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>{% for i, t, ev in one_offs %}<tr><td class="nowrap">{{ t.date }}</td><td>{{ t.merchant }}<div class="muted small">{{ t.category }}</div></td><td>{{ ev }}</td>
+      <td class="num {{ 'neg' if t.amount < 0 }}">{{ t.amount|eur2 }}</td>
+      <td><button class="link" type="button" data-oneoff="{{ i }}" data-flagged="1" data-event="{{ ev }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">Edit</button></td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">Nothing is marked one-off. Big, rare transactions (a laptop, a flight, a gift) distort averages: mark them so Habits shows what is normal.</p>{% endif %}
+  {% if suggestions %}
+  <h3>Possible one-offs</h3>
+  <ul class="results">{% for r, why in suggestions %}<li>{{ r.tx.date }} · <strong>{{ r.label.merchant }}</strong> · {{ r.tx.amount|eur2 }} <span class="muted small">{{ why }}</span>
+    <button class="link" type="button" data-oneoff="{{ r.txn_id }}" data-label="{{ r.tx.date }} · {{ r.label.merchant }} · {{ r.tx.amount|eur2 }}">Mark one-off</button></li>{% endfor %}</ul>
+  {% endif %}
+</section>
 <section class="card">
   <h2>By month</h2>
   <table>
@@ -37,3 +57,5 @@
 </section>
 {% endif %}
 {% endblock %}
+{% block dialogs %}{% if analysis %}{% include "_oneoff_dialog.html" %}{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/oneoffs.js"></script>{% endblock %}

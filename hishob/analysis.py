@@ -66,6 +66,10 @@ class Analysis:
     unrecognised: list = field(default_factory=list)
     unmapped_accounts: list = field(default_factory=list)
     integrity: _integrity.Integrity = field(default_factory=_integrity.Integrity)
+    view: str = "everything"                    # or "habits": one-offs left out of every number below
+    one_offs: list[Transaction] = field(default_factory=list)   # always listed, in both views
+    one_off_spending: Decimal = ZERO            # spending - the same view without one-offs (positive = money out)
+    one_off_income: Decimal = ZERO
 
     income: Decimal = ZERO
     spending: Decimal = ZERO
@@ -109,18 +113,31 @@ def _month_span(start: date, end: date) -> list[str]:
     return out
 
 
-def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=()) -> Analysis:
+HABITS, EVERYTHING = "habits", "everything"
+
+
+def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view: str = EVERYTHING) -> Analysis:
+    """With view="habits" every number leaves out the transactions flagged one-off; they are still listed in `one_offs`,
+    and `one_off_spending` / `one_off_income` are exactly the difference between the two views."""
     if not txs:
         raise ValueError("No transactions to analyse.")
-    start, end = min(t.date for t in txs), max(t.date for t in txs)
+    if view not in (HABITS, EVERYTHING):
+        raise ValueError("view must be 'habits' or 'everything'")
+    all_txs = txs
+    start, end = min(t.date for t in all_txs), max(t.date for t in all_txs)
     first_seen: dict[str, date] = {}
-    for t in txs:
+    for t in all_txs:
         first_seen[t.source_file] = min(t.date, first_seen.get(t.source_file, t.date))
     # chronological (statement files read Jan, Feb, ... not alphabetically); files without rows last
     ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
+    if view == HABITS:
+        txs = [t for t in all_txs if not t.one_off]
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=len(txs),
-                 files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped))
-    a.integrity = _integrity.check(txs)                 # unmapped accounts are listed separately in every view
+                 files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped), view=view)
+    a.integrity = _integrity.check(all_txs)             # balances need every row; unmapped accounts are listed separately
+    a.one_offs = sorted((t for t in all_txs if t.one_off), key=lambda t: t.date)
+    a.one_off_spending = -sum((t.amount for t in a.one_offs if t.kind == SPENDING), ZERO)
+    a.one_off_income = sum((t.amount for t in a.one_offs if t.kind == INCOME), ZERO)
 
     spend = [t for t in txs if t.kind == SPENDING]
     income = [t for t in txs if t.kind == INCOME]

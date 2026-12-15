@@ -55,3 +55,8 @@ dialog fieldset { border:1px solid var(--line); border-radius:8px; margin:.8rem 
 .toast { position:fixed; bottom:1.2rem; left:50%; transform:translateX(-50%); max-width:min(640px, 92vw); background:var(--ink); color:var(--bg); padding:.7rem 1rem; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.3); }
 .toast .link { color:inherit; margin-left:.4rem; font-weight:600; }
 [hidden] { display:none !important; }
+
+/* B3 view toggle */
+.toggle { display:flex; gap:.4rem; margin:-.3rem 0 1rem; }
+.toggle a { padding:.3rem .8rem; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--muted); }
+.toggle a[aria-current] { background:var(--card); color:var(--ink); border-color:var(--accent); }

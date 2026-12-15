@@ -225,3 +225,9 @@ def test_confirming_a_transfer_pair_locks_both_rows_and_undo_restores_them(demo,
         assert not any(sl.locked for sl in s.labels().values())
     assert client.get("/inbox/items").json()["pairs"]
     assert _post(client, token, "/inbox/transfer", {"txn_ids": [999999]}).status_code == 422
+    with Store(db) as s:
+        s.set_manual_label(pair["txn_ids"][0], "spending", "Gifts")
+    assert _post(client, token, "/inbox/transfer", {"txn_ids": pair["txn_ids"]}).status_code == 409
+    with Store(db) as s:
+        labs = s.labels()
+        assert labs[pair["txn_ids"][0]].label.category == "Gifts" and pair["txn_ids"][1] not in {i for i, sl in labs.items() if sl.locked}

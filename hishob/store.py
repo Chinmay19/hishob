@@ -270,6 +270,16 @@ class Store:
                 "reason='manual', confidence=1.0, locked=1, updated_at=excluded.updated_at",
                 (txn_id, kind, category, merchant, now))
 
+    def set_manual_labels(self, txn_ids: list[int], kind: str, category: str, merchant: str = "") -> None:
+        """`set_manual_label` for several rows in one transaction: all of them change, or none."""
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self.conn:
+            self.conn.executemany(
+                "INSERT INTO labels(txn_id, kind, category, merchant, reason, confidence, locked, updated_at) VALUES (?,?,?,?, 'manual', 1.0, 1, ?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET kind=excluded.kind, category=excluded.category, merchant=excluded.merchant, "
+                "reason='manual', confidence=1.0, locked=1, updated_at=excluded.updated_at",
+                [(i, kind, category, merchant, now) for i in txn_ids])
+
     def unlock_label(self, txn_id: int) -> None:
         with self.conn:
             self.conn.execute("UPDATE labels SET locked = 0 WHERE txn_id = ?", (txn_id,))

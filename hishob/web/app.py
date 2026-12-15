@@ -203,8 +203,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             if not set(ids) <= known:
                 raise HTTPException(422, "Some of these transactions no longer exist; reload the page.")
             prev = store.labels()
-            for i in ids:
-                store.set_manual_label(i, prof.TRANSFER, prof.INTERNAL, prof.INTERNAL)
+            if any(prev[i].locked for i in ids if i in prev):          # a stale page must not overwrite a label set by hand
+                raise HTTPException(409, "One of these already has a label you set by hand; reload the page.")
+            store.set_manual_labels(ids, prof.TRANSFER, prof.INTERNAL, prof.INTERNAL)
         app.state.last = {"token": secrets.token_urlsafe(12), "restore": [(i, prev.get(i)) for i in ids]}
         return {"lines": [f"{len(ids)} transaction{'s' if len(ids) != 1 else ''} marked as a move between your own accounts."],
                 "undo": app.state.last["token"]}

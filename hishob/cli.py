@@ -23,7 +23,7 @@ from .corrections import classifier_for
 from .parsers import load_directory
 from .reclassify import labelled_transactions, reclassify
 from .report_pdf import build_pdf
-from .store import Store
+from .store import Store, WrongKeyError
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "data" / "hishob.db"
@@ -202,6 +202,14 @@ def cmd_serve(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except WrongKeyError as e:
+        print(e, file=sys.stderr)
+        return 2
+
+
+def _main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "demo-data":          # python -m hishob demo-data --out demo
         from .demo_data import main as demo_main

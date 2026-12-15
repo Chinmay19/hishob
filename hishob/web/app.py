@@ -27,7 +27,7 @@ from ..analysis import analyse
 from ..config import Settings, load_settings
 from ..parsers import load_directory
 from ..reclassify import labelled_rows, labelled_transactions, reclassify
-from ..store import Store
+from ..store import Store, WrongKeyError
 
 HERE = Path(__file__).parent
 LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
@@ -102,6 +102,10 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(WrongKeyError)
+    async def wrong_key(request: Request, exc: WrongKeyError):
+        return PlainTextResponse(str(exc), status_code=500)    # names files only, never data
 
     def page(request: Request, name: str, status: int = 200, **ctx):
         return templates.TemplateResponse(request, name, {"csrf": token, "demo": demo, **ctx}, status_code=status)

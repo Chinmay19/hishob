@@ -6,9 +6,10 @@ Design rules
     (`account` alias and `counterparty_own`), because they depend on your .env, which can be fixed later.
   * Full account numbers are never stored. The counterparty account is kept as an HMAC (secret key in
     `<db folder>/.secret`), so rules can later say "same counterparty" without the number being on disk.
-  * Importing is idempotent: every row gets a `fingerprint` (account, date, cents, normalised description) and a
-    `seq` (n-th identical row in its file). `UNIQUE(fingerprint, seq)` means overlapping exports and repeated
+  * Importing is idempotent: every row gets a `fingerprint` (account, date, cents, normalised description, counterparty)
+    and a `seq` (n-th identical row in its file). `UNIQUE(fingerprint, seq)` means overlapping exports and repeated
     imports add nothing, while genuine identical rows on the same day (two 0.01 round-ups) are all kept.
+  * The fingerprint depends on the secret, so a database only opens with the secret it was made with (`meta.key_check`).
 """
 from __future__ import annotations
 
@@ -49,15 +50,23 @@ def _norm_desc(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip().lower()
 
 
-def _load_secret(path: Path) -> bytes:
+def _load_secret(path: Path) -> tuple[bytes, bool]:
+    """The key in `path`, created when missing. Returns (key, created)."""
     if path.exists():
-        return bytes.fromhex(path.read_text().strip())
+        return bytes.fromhex(path.read_text().strip()), False
     path.parent.mkdir(parents=True, exist_ok=True)
     key = secrets.token_bytes(32)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(key.hex())
-    return key
+    return key, True
+
+
+_KEY_CHECK_TEXT = b"hishob key check v1"
+
+
+class WrongKeyError(RuntimeError):
+    """The database was made with a different secret (data/.secret lost, replaced or edited)."""
 
 
 @dataclass(frozen=True)
@@ -85,15 +94,42 @@ class Store:
     def __init__(self, path: Path | str, secret: bytes | None = None):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._secret = secret if secret is not None else _load_secret(self.path.with_name(".secret"))
+        secret_path = self.path.with_name(".secret")
+        created = False
+        if secret is None:
+            secret, created = _load_secret(secret_path)
+        self._secret = secret
         self.conn = sqlite3.connect(self.path)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         try:
             migrate(self.conn)                 # creates a new database or upgrades an older one; refuses a newer one
+            self._check_key(created)
         except Exception:
             self.conn.close()
+            if created:                        # never leave a key behind that does not belong to this database
+                secret_path.unlink(missing_ok=True)
             raise
+
+    def _check_key(self, created: bool) -> None:
+        """Refuse a key that does not belong to this database: with another key every fingerprint changes, so the next
+        import would store every row a second time. A database from before 0003 has no check value yet: its first open
+        records one, unless the key was only just created while the database already holds rows."""
+        check = hmac.new(self._secret, _KEY_CHECK_TEXT, hashlib.sha256).hexdigest()
+        row = self.conn.execute("SELECT value FROM meta WHERE key = 'key_check'").fetchone()
+        if row is not None:
+            if not hmac.compare_digest(row["value"], check):
+                raise WrongKeyError(self._wrong_key_message())
+            return
+        if created and self.conn.execute("SELECT EXISTS(SELECT 1 FROM transactions)").fetchone()[0]:
+            raise WrongKeyError(self._wrong_key_message())
+        with self.conn:
+            self.conn.execute("INSERT INTO meta(key, value) VALUES ('key_check', ?)", (check,))
+
+    def _wrong_key_message(self) -> str:
+        return (f"{self.path.name} was made with a different secret key than {self.path.with_name('.secret')}. "
+                "Restore the original .secret file from your backup. Importing with another key would store every "
+                "transaction twice, so the database was not opened.")
 
     def close(self) -> None:
         self.conn.close()
@@ -130,20 +166,22 @@ class Store:
             occurrence: dict[str, int] = {}
             for t in txs:
                 cents = to_cents(t.amount)
+                own = registry.resolve(t.counterparty_account) or ""
+                cp = normalize(t.counterparty_account)
+                cp_hash = self._hmac(cp) if cp else ""
                 acct_hash = self._hmac(account_key(t.account_number or t.account))
                 fingerprint = hashlib.sha256(
                     f"{acct_hash}|{t.date.isoformat()}|{cents}|{_norm_desc(t.description)}".encode()).hexdigest()
+                fingerprint += "|" + (cp_hash or "n:" + t.counterparty_name)     # migration 0003 builds the same
                 seq = occurrence.get(fingerprint, 0)
                 occurrence[fingerprint] = seq + 1
 
-                own = registry.resolve(t.counterparty_account) or ""
-                cp = normalize(t.counterparty_account)
                 cur = self.conn.execute(
                     "INSERT INTO transactions(import_id, account, source, date, amount_cents, counterparty_name, "
                     "counterparty_hash, counterparty_own, description, txn_type, ref, fingerprint, seq) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(fingerprint, seq) DO NOTHING",
                     (import_id, t.account, t.source, t.date.isoformat(), cents, t.counterparty_name,
-                     self._hmac(cp) if cp else "", own, t.description, t.txn_type, t.ref, fingerprint, seq))
+                     cp_hash, own, t.description, t.txn_type, t.ref, fingerprint, seq))
                 if cur.rowcount:
                     new += 1
                     self.conn.execute("INSERT OR IGNORE INTO accounts(alias, bank) VALUES (?,?)", (t.account, t.source))

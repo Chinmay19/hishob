@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Profile · hishob{% endblock %}
+{% block main %}
+<h1>Context profile</h1>
+<p class="muted">What is normal for you. A transaction that fits an item gets its category (reason <code>context</code>), unless a rule
+  already labelled it. Labels you set by hand are never changed. <a href="/profile.toml">Download as TOML</a> for a backup.</p>
+
+<section class="card">
+  <h2>Your items</h2>
+  {% if items %}
+  <table><thead><tr><th>Type</th><th>Name</th><th>Matches text</th><th>Category</th><th>Amount</th><th>Days</th><th class="num">Labelled</th><th></th></tr></thead>
+  <tbody>{% for it, n, person in items %}<tr>
+    <td>{{ it.type }}</td><td>{{ it.name }}{% if person and person != it.name %} <span class="muted small">({{ person }})</span>{% endif %}</td>
+    <td><code>{{ it.pattern }}</code>{% if it.account %} <span class="muted small">in {{ it.account }}</span>{% endif %}</td>
+    <td>{{ it.category }} <span class="muted small">{{ it.kind }}</span></td>
+    <td>{% if it.amount is not none %}{{ it.amount|eur2 }} ±{{ '%g' % it.tolerance_pct }}%{% endif %}</td>
+    <td>{% if it.day_from is not none %}{{ it.day_from }}–{{ it.day_to }}{% endif %}</td>
+    <td class="num">{{ n }}</td>
+    <td><button class="link" type="button" data-delete="{{ it.id }}">delete</button></td>
+  </tr>{% endfor %}</tbody></table>
+  {% else %}<p class="muted">No items yet. Add your salary, regular transfers or people you pay below.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Add an item</h2>
+  <form id="additem" class="profileform">
+    <label>Type <select name="type">
+      <option value="income">Income source</option><option value="transfer">Recurring transfer</option><option value="person">Person you pay</option>
+    </select></label>
+    <label>Name <input name="name" type="text" maxlength="80" required></label>
+    <label>Matches text <input name="pattern" type="text" maxlength="80" minlength="3" required placeholder="part of the name or description"></label>
+    <label>Category <input name="category" type="text" maxlength="80" list="cats" required></label>
+    <label>Counts as <select name="kind">
+      <option value="income">income</option><option value="spending">spending</option><option value="transfer">transfer</option><option value="investment">investment</option>
+    </select></label>
+    <label>Expected amount € <input name="amount" type="text" inputmode="decimal" placeholder="optional"></label>
+    <label>Tolerance % <input name="tolerance_pct" type="number" min="0" max="100" value="10"></label>
+    <label>From day <input name="day_from" type="number" min="1" max="31" placeholder="any"></label>
+    <label>To day <input name="day_to" type="number" min="1" max="31" placeholder="any"></label>
+    <label>Account <select name="account"><option value="">any</option>{% for a in accounts %}<option>{{ a }}</option>{% endfor %}</select></label>
+    <div class="actions"><button class="btn" type="submit">Add and relabel</button></div>
+  </form>
+  <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+  <p class="muted small">Days may wrap over the month end (28 to 3). Income needs "Counts as: income"; everything else is money going out.</p>
+</section>
+
+<section class="card">
+  <h2>Investing target</h2>
+  <form id="target" class="profileform">
+    <label>Each month € <input name="amount" type="text" inputmode="decimal" value="{{ target if target is not none else '' }}" placeholder="none"></label>
+    <div class="actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+  {% if investing %}
+  <table><thead><tr><th>Month</th><th class="num">Invested</th>{% if target is not none %}<th class="num">Target</th><th></th>{% endif %}</tr></thead>
+  <tbody>{% for m, inv, t in investing %}<tr><td>{{ m }}</td><td class="num">{{ inv|eur }}</td>
+    {% if t is not none %}<td class="num">{{ t|eur }}</td><td>{% if inv >= t %}<span class="good">on target</span>{% else %}<span class="muted">{{ (t - inv)|eur }} short</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+  {% endif %}
+</section>
+{% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/profile.js"></script>{% endblock %}

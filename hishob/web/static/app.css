@@ -68,3 +68,9 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; 
 .toggle { display:flex; gap:.4rem; margin:-.3rem 0 1rem; }
 .toggle a { padding:.3rem .8rem; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--muted); }
 .toggle a[aria-current] { background:var(--card); color:var(--ink); border-color:var(--accent); }
+/* B4 profile */
+.profileform { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:flex-end; margin-bottom:.8rem; }
+.profileform label { display:flex; flex-direction:column; gap:.2rem; font-size:.8rem; color:var(--muted); }
+.profileform input, .profileform select { font:inherit; padding:.35rem .5rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); }
+.good { color:var(--ok); }
+.inbox .pair { display:flex; justify-content:space-between; gap:1rem; align-items:center; }

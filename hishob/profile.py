@@ -16,6 +16,7 @@ TYPES = ("income", "transfer", "person")
 AMBIGUOUS_MIN = Decimal(250)                     # an unmatched outgoing bank transfer from this size up is "ambiguous"
 _BANK_TRANSFER = re.compile(r"overboeking|transfer|sepa(?!.*incasso)|ideal", re.I)
 MAX_TEXT = 80
+INTERNAL = "Internal transfer"                  # category and merchant of a confirmed move between your own accounts
 
 
 class ProfileError(ValueError):

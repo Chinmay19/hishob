@@ -3,8 +3,12 @@
 {% block main %}
 <h1>Inbox <small id="counter" aria-live="polite">loading…</small></h1>
 <p class="muted small">Keys work on the highlighted item: <kbd>1</kbd>–<kbd>9</kbd> accept a suggestion for every transaction of that merchant,
-  <kbd>r</kbd> make a rule from text, <kbd>n</kbd> skip for now, <kbd>l</kbd> review later. Undo is in the message that follows.</p>
+  <kbd>r</kbd> make a rule from text, <kbd>t</kbd> a move between your own accounts, <kbd>n</kbd> skip for now, <kbd>l</kbd> review later. Undo is in the message that follows.</p>
 <section class="card"><ul id="queue" class="inbox"></ul><p id="empty" class="muted" hidden>Nothing needs your attention. Every transaction has a category.</p></section>
+<section class="card" id="pairbox" hidden><h2>Moves between your own accounts?</h2>
+  <p class="muted small">Money left one of your accounts and the same amount arrived in another within a day. Confirm to count both as an
+    internal transfer (not spending, not income). Adding the account number to <code>.env</code> does this for good.</p>
+  <ul id="pairs" class="inbox"></ul></section>
 <section class="card" id="laterbox" hidden><h2>Review later</h2><ul id="later" class="inbox"></ul></section>
 {% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}
 {% endblock %}

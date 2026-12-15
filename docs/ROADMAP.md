@@ -76,7 +76,7 @@ A purely on-device splitter would be more private for friends but could never li
 | B1 | Category drill-down with inline correction | **P1** | M | A2, A4 |
 | B2 | ~~Uncategorised inbox, "make a rule", live re-analysis~~ **done** | **P1** | M | B1 |
 | B3 | ~~One-off marking, "habits" vs "everything" view~~ **done** | **P1** | S-M | A2, A4 |
-| B4 | Context profile (income, investing, recurring transfers) feeding the classifier | **P1** | M | A2 |
+| B4 | ~~Context profile (income, investing, recurring transfers) feeding the classifier~~ **done** | **P1** | M | A2 |
 | B5 | ~~Integrity checks (balance chain, card reconciliation, unmapped accounts)~~ **done** | **P1** | S | A1 |
 | C1 | Web dashboard (parity with PDF) + month-over-month trends | P2 | M | A4 |
 | C2 | PDF export from the DB (per month / custom range) | P2 | S | A1, B3 |

@@ -14,6 +14,7 @@
       <a href="/" {% if request.url.path == "/" %}aria-current="page"{% endif %}>Dashboard</a>
       <a href="/inbox" {% if request.url.path == "/inbox" %}aria-current="page"{% endif %}>Inbox</a>
       <a href="/events" {% if request.url.path.startswith("/events") %}aria-current="page"{% endif %}>Events</a>
+      <a href="/profile" {% if request.url.path == "/profile" %}aria-current="page"{% endif %}>Profile</a>
       <a href="/imports" {% if request.url.path == "/imports" %}aria-current="page"{% endif %}>Imports</a>
     </nav>
     <span class="local">runs on this computer only</span>

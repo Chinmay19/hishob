@@ -186,6 +186,14 @@ def test_bad_profile_items_are_refused(web, body):
         assert s.profile_items() == []
 
 
+def test_a_refused_person_item_leaves_no_person_behind(web):
+    client, token, db = web
+    body = {"type": "person", "name": "Nobody Here", "pattern": "Nobody", "category": "Gifts", "kind": "spending", "account": "NOPE"}
+    assert _post(client, token, "/profile/items", body).status_code == 422
+    with Life(db.with_name("life.db")) as life:
+        assert "Nobody Here" not in life.people().values()
+
+
 def test_profile_posts_need_the_csrf_token(web):
     client, _, _ = web
     assert client.post("/profile/target", json={"amount": "1"}).status_code == 403

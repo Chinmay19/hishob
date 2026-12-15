@@ -110,11 +110,13 @@ def transfer_pairs(rows) -> list[Pair]:
     """An outflow in one of your accounts and an inflow of the same amount (within a day) in another, neither already a
     transfer or locked: probably a move between your own accounts with one account number missing from .env."""
     free = [r for r in rows if not r.locked and r.label.kind not in (TRANSFER, INVESTMENT) and r.tx.source != "amex"]
-    ins = sorted((r for r in free if r.tx.amount > 0), key=lambda r: r.tx.date)
+    ins: dict[Decimal, list] = {}                                     # inflows by amount, so each outflow checks only its peers
+    for r in sorted((r for r in free if r.tx.amount > 0), key=lambda r: r.tx.date):
+        ins.setdefault(r.tx.amount, []).append(r)
     used: set[int] = set()
     out = []
     for o in sorted((r for r in free if r.tx.amount < 0), key=lambda r: r.tx.date):
-        match = next((i for i in ins if i.txn_id not in used and i.tx.account != o.tx.account and i.tx.amount == -o.tx.amount
+        match = next((i for i in ins.get(-o.tx.amount, ()) if i.txn_id not in used and i.tx.account != o.tx.account
                       and abs(i.tx.date - o.tx.date) <= timedelta(days=1)), None)
         if match:
             used.add(match.txn_id)

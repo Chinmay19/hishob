@@ -238,6 +238,10 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         except prof.ProfileError as e:
             raise HTTPException(422, str(e)) from None
         s = settings()
+        if body.account:
+            with Store(db_path) as store:
+                if body.account not in {tx.account for _, tx in store.load_with_ids()}:
+                    raise HTTPException(422, "Unknown account.")
         person_id = None
         if body.type == "person":
             try:
@@ -246,8 +250,6 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             except LifeError as e:
                 raise HTTPException(422, str(e)) from None
         with Store(db_path) as store:
-            if body.account and body.account not in {tx.account for _, tx in store.load_with_ids()}:
-                raise HTTPException(422, "Unknown account.")
             store.add_profile_item(body.type, name, pattern, category, body.kind, body.amount, body.tolerance_pct,
                                    body.day_from, body.day_to, body.account, person_id)
             return {"lines": _reclassified(store, s)}

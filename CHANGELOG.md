@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/Chinmay19/hishob/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+
+### Features
+
+* **web:** category drill-down with month, account and search filters (B1.1) ([#77](https://github.com/Chinmay19/hishob/issues/77)) ([18c4273](https://github.com/Chinmay19/hishob/commit/18c4273f26ba681d709e2f7f8f247b986ba8b202))
+* **web:** change a category in place with scope, preview and undo (B1.2) ([#78](https://github.com/Chinmay19/hishob/issues/78)) ([6bed689](https://github.com/Chinmay19/hishob/commit/6bed689a61927854d5ff2a919337c458bf3646ae))
+
+
+### Bug fixes
+
+* re-link after .env fix, one-shot dedup, edge-case crashes (review [#3](https://github.com/Chinmay19/hishob/issues/3) [#5](https://github.com/Chinmay19/hishob/issues/5) [#6](https://github.com/Chinmay19/hishob/issues/6) [#7](https://github.com/Chinmay19/hishob/issues/7)) ([#82](https://github.com/Chinmay19/hishob/issues/82)) ([fd7276f](https://github.com/Chinmay19/hishob/commit/fd7276f4f774c00612972251c16ac29597f385f8))
+* refuse a lost .secret; counterparty in the dedup fingerprint (review [#1](https://github.com/Chinmay19/hishob/issues/1) [#2](https://github.com/Chinmay19/hishob/issues/2), migration 0003) ([#83](https://github.com/Chinmay19/hishob/issues/83)) ([1763b2f](https://github.com/Chinmay19/hishob/commit/1763b2fdd9123646e613a02757ee7ab40ed89549))
+
+
+### Documentation
+
+* add C6 (visual design refresh) to the roadmap ([#80](https://github.com/Chinmay19/hishob/issues/80)) ([fd78f6e](https://github.com/Chinmay19/hishob/commit/fd78f6e556240cb5c452bff9982d9897eba540aa))
+
 ## [0.3.0](https://github.com/Chinmay19/hishob/compare/v0.2.0...v0.3.0) (2026-12-14)
 
 

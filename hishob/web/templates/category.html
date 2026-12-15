@@ -28,7 +28,7 @@
         <td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>
         <td class="small">{% if r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
         <td class="nowrap"><button class="link chg" type="button">Change</button>
-          <button class="link" type="button" data-oneoff="{{ r.txn_id }}" data-flagged="{{ 1 if r.tx.one_off else 0 }}" data-label="{{ r.tx.date }} · {{ r.tx.merchant }} · {{ r.tx.amount|eur2 }}">{{ "One-off ✓" if r.tx.one_off else "One-off" }}</button></td>
+          <button class="link" type="button" data-oneoff="{{ r.txn_id }}" data-flagged="{{ 1 if r.tx.one_off else 0 }}" data-event="{{ oneoff_info[r.txn_id][0] }}" data-note="{{ oneoff_info[r.txn_id][1] }}" data-label="{{ r.tx.date }} · {{ r.tx.merchant }} · {{ r.tx.amount|eur2 }}">{{ "One-off ✓" if r.tx.one_off else "One-off" }}</button></td>
       </tr>
     {% endfor %}
     </tbody>

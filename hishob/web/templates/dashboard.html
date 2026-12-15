@@ -36,7 +36,7 @@
     <thead><tr><th>Date</th><th>Merchant</th><th>Event</th><th class="num">Amount</th><th></th></tr></thead>
     <tbody>{% for i, t, ev in one_offs %}<tr><td class="nowrap">{{ t.date }}</td><td>{{ t.merchant }}<div class="muted small">{{ t.category }}</div></td><td>{{ ev }}</td>
       <td class="num {{ 'neg' if t.amount < 0 }}">{{ t.amount|eur2 }}</td>
-      <td><button class="link" type="button" data-oneoff="{{ i }}" data-flagged="1" data-event="{{ ev }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">Edit</button></td></tr>{% endfor %}</tbody>
+      <td><button class="link" type="button" data-oneoff="{{ i }}" data-flagged="1" data-event="{{ ev }}" data-note="{{ notes.get(i, (False, ''))[1] }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">Edit</button></td></tr>{% endfor %}</tbody>
   </table>
   {% else %}<p class="muted">Nothing is marked one-off. Big, rare transactions (a laptop, a flight, a gift) distort averages: mark them so Habits shows what is normal.</p>{% endif %}
   {% if suggestions %}

@@ -118,9 +118,16 @@ def test_one_off_thresholds_come_from_the_env_file(tmp_path):
     env.write_text("ACCOUNT_MAIN=NL00BUNQ0000000001\nONE_OFF_MIN=250\nONE_OFF_FACTOR=2.5\n")
     s = load_settings(env)
     assert (s.one_off_min, s.one_off_factor) == (D("250"), D("2.5"))
-    env.write_text("ONE_OFF_MIN=lots\n")
-    with pytest.raises(ValueError, match="ONE_OFF_MIN"):
-        load_settings(env)
+    env.write_text("ONE_OFF_MIN=lots\nONE_OFF_FACTOR=-1\n")
+    bad = load_settings(env)                                                       # a typo never stops the app
+    assert (bad.one_off_min, bad.one_off_factor) == (D(500), D(3)) and len(bad.warnings) == 2
+
+
+def test_a_bad_threshold_does_not_break_the_web_app(demo, db, tmp_path):
+    env = tmp_path / "bad.env"
+    env.write_text((demo.dir / "demo.env").read_text() + "ONE_OFF_MIN=lots\n")
+    client = TestClient(create_app(db, env, rules=lambda: demo.rules), base_url="http://127.0.0.1:8000")
+    assert client.get("/").status_code == 200
 
 
 # ------------------------------------------------------------------ web + PDF
@@ -152,10 +159,35 @@ def test_web_refuses_bad_one_off_requests(web):
     assert client.post("/oneoffs", json={"txn_ids": [1], "one_off": True}).status_code == 403                    # CSRF
 
 
-def test_pdf_report_honours_the_view(db, demo, tmp_path, capsys):
+def test_pdf_report_honours_the_view(db, demo, tmp_path, monkeypatch):
+    import hishob.cli as cli
     with Store(db) as s, Life(db.with_name("life.db")) as life:
         oneoffs.mark(s, life, biggest_spending(rows_of(db, demo)), True)
+    seen = {}
+    real = cli.build_pdf
+    monkeypatch.setattr(cli, "build_pdf", lambda a, out: (seen.__setitem__(a.view, a), real(a, out))[1])
     for view in ("everything", "habits"):
         out = tmp_path / f"{view}.pdf"
         assert main(["report", "--env", str(demo.dir / "demo.env"), "--db", str(db), "--out", str(out), "--view", view]) == 0
         assert out.stat().st_size > 10_000
+    every, habits = seen["everything"], seen["habits"]
+    assert len(habits.one_offs) == 2 and every.spending - habits.spending == every.one_off_spending > 0
+
+
+def test_category_page_keeps_the_event_and_note_on_the_one_off_button(web, db, demo):
+    client, token = web
+    (i,) = biggest_spending(rows_of(db, demo), 1)
+    client.post("/oneoffs", json={"txn_ids": [i], "one_off": True, "note": "synthetic note", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
+    cat = next(r for r in rows_of(db, demo) if r.txn_id == i).label.category
+    page = client.get(f"/category/{cat}").text
+    assert f'data-oneoff="{i}" data-flagged="1" data-event="Big purchases" data-note="synthetic note"' in page
+
+
+def test_a_failed_finance_write_restores_the_event_links(db, demo, tmp_path, monkeypatch):
+    (i,) = biggest_spending(rows_of(db, demo), 1)
+    with Store(db) as s, Life(tmp_path / "life.db") as life:
+        ev = oneoffs.mark(s, life, [i], True, "", "First")
+        monkeypatch.setattr(s, "set_one_off", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("disk full")))
+        with pytest.raises(sqlite3.OperationalError):
+            oneoffs.mark(s, life, [i], True, "", "Second")
+        assert oneoffs.events_by_txn(life) == {i: ev}

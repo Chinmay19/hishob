@@ -129,6 +129,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             rows = labelled_rows(store, classifier(s, store))
             files = store.files()
+            notes = store.annotations()
         if not rows:
             return page(request, "dashboard.html", analysis=None, unlabelled=0)
         unlabelled = sum(1 for r in rows if not r.stored)
@@ -145,7 +146,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
-                    one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),
+                    one_offs=one_offs, suggestions=suggestions, notes=notes, events=sorted(set(names.values()), key=str.casefold),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
     @app.post("/oneoffs")
@@ -181,6 +182,12 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.tx.category == name]
             categories = fixes.category_kinds(store)
+            notes = store.annotations()
+        with Life(life_path) as life:
+            names = {e.id: e.name for e in life.events()}
+            events = sorted(set(names.values()), key=str.casefold)
+            ev_of = {t: names.get(e, "") for t, e in once.events_by_txn(life).items()}
+        oneoff_info = {r.txn_id: (ev_of.get(r.txn_id, ""), notes.get(r.txn_id, (False, ""))[1]) for r in rows}
         if not rows:
             return page(request, "missing.html", status=404, category_name=name)
         months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
@@ -192,7 +199,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         shown.sort(key=lambda r: (r.tx.date, r.txn_id), reverse=True)
         pages = max(1, -(-len(shown) // PAGE_SIZE))
         page_no = min(max(page_no, 1), pages)
-        return page(request, "category.html", category_name=name, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
+        return page(request, "category.html", category_name=name, oneoff_info=oneoff_info, events=events, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
                     total=sum((r.tx.amount for r in shown), Decimal(0)), months=months, accounts=accounts,
                     categories=categories, f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
                     query=lambda p: urlencode({k: v for k, v in {"month": month, "account": account, "q": q, "page_no": p}.items() if v}))

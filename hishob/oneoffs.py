@@ -32,12 +32,20 @@ def mark(store: Store, life: Life, txn_ids: list[int], one_off: bool, note: str 
     known = {i for i, _ in store.load_with_ids()}
     if not txn_ids or any(i not in known for i in txn_ids):
         raise OneOffError("Unknown transaction.")
+    before = events_by_txn(life)
     ev = life.create_event(event) if (one_off and event.strip()) else None
-    store.set_one_off(txn_ids, one_off, note if one_off else "")
-    for i in txn_ids:
+    for i in txn_ids:                                  # life.db first: if the finance write then fails, restore the links
         life.unlink(TXN, i, EVENT, PART_OF)
         if ev:
             life.link(TXN, i, EVENT, ev.id, PART_OF)
+    try:
+        store.set_one_off(txn_ids, one_off, note if one_off else "")
+    except Exception:
+        for i in txn_ids:
+            life.unlink(TXN, i, EVENT, PART_OF)
+            if i in before:
+                life.link(TXN, i, EVENT, before[i], PART_OF)
+        raise
     return ev.id if ev else None
 
 

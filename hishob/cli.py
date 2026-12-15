@@ -40,6 +40,8 @@ def _load_env(path: Path):
     except FileNotFoundError as e:
         print(e, file=sys.stderr)
         return None
+    for w in settings.warnings:
+        print(f"Warning: {w}", file=sys.stderr)
     if not settings.registry:
         print(f"Warning: no ACCOUNT_* entries in {path}; transfers between your own accounts cannot be recognised.", file=sys.stderr)
     return settings

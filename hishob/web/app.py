@@ -22,6 +22,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .. import corrections as fixes
+from .. import inbox as needs
 from .. import integrity
 from .. import oneoffs as once
 from ..accounts import AccountRegistry
@@ -56,7 +57,7 @@ def eur2(x: Decimal | int | float) -> str:
 class CorrectionIn(BaseModel):
     scope: Literal["this", "merchant", "contains"]
     category: str = Field(max_length=200)
-    txn_ids: list[int] = Field(min_length=1, max_length=500)
+    txn_ids: list[int] = Field(min_length=1, max_length=20_000)      # an inbox group can hold every row of one merchant
     text: str = Field("", max_length=200)
     new_kind: Literal["spending", "income"] = "spending"
 
@@ -148,6 +149,24 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
                     one_offs=one_offs, suggestions=suggestions, notes=notes, events=sorted(set(names.values()), key=str.casefold),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
+
+    @app.get("/inbox")
+    def inbox_page(request: Request):
+        return page(request, "inbox.html")
+
+    @app.get("/inbox/items")
+    def inbox_items():
+        """The queue as JSON; the page builds its DOM from it with textContent only."""
+        with Store(db_path) as store:
+            ib = needs.build(labelled_rows(store, classifier(settings(), store)))
+            categories = fixes.category_kinds(store)
+        return {
+            "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
+            "share": round(ib.share * 100, 1), "categories": categories,
+            "items": [{"key": i.key, "kind": i.kind, "merchant": i.merchant, "count": i.count, "total": eur2(i.total),
+                       "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
+                       "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],
+        }
 
     @app.post("/oneoffs")
     def set_one_off(body: OneOffIn):

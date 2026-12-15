@@ -16,6 +16,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
+from . import integrity
 from .analysis import analyse
 from .classify import Classifier, load_rules
 from .config import load_settings
@@ -108,6 +109,7 @@ def cmd_import(argv: list[str]) -> int:
                              relinked_ids=[i for r in results for i in r.relinked_ids])   # label new rows, apply an .env fix; --rules refreshes all
         total, first, last = store.summary()
         unmapped = store.unmapped_accounts()
+        checks = integrity.check(labelled_transactions(store, _classifier(settings, args.rules, store))[0])
     for r in results:
         note = "already imported, nothing new" if r.seen_before and not r.new else f"{r.new} new, {r.duplicates} already stored"
         extra = f", {r.relinked} re-linked after .env change" if r.relinked else ""
@@ -119,6 +121,9 @@ def cmd_import(argv: list[str]) -> int:
     for line in relabel.describe():                     # aggregate-only, like `reclassify`
         print(f"  {line}")
     print(f"Database now holds {total} transactions" + (f", {first} to {last}" if total else ""))
+    if checks.findings:                                 # counts only: the details are on the imports page and in the PDF
+        print(f"  integrity: {len(checks.warnings)} warning(s), {len(checks.findings) - len(checks.warnings)} note(s); "
+              "see the imports page (`serve`) or the PDF report")
     return 0 if results or loaded.unrecognised else 1
 
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from . import integrity as _integrity
 from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transaction
 
 ZERO = Decimal(0)
@@ -64,6 +65,7 @@ class Analysis:
     files: list = field(default_factory=list)
     unrecognised: list = field(default_factory=list)
     unmapped_accounts: list = field(default_factory=list)
+    integrity: _integrity.Integrity = field(default_factory=_integrity.Integrity)
 
     income: Decimal = ZERO
     spending: Decimal = ZERO
@@ -118,6 +120,7 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=()) -> A
     ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=len(txs),
                  files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped))
+    a.integrity = _integrity.check(txs)                 # unmapped accounts are listed separately in every view
 
     spend = [t for t in txs if t.kind == SPENDING]
     income = [t for t in txs if t.kind == INCOME]

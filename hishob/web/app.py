@@ -22,6 +22,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .. import corrections as fixes
+from .. import integrity
 from ..accounts import AccountRegistry
 from ..analysis import analyse
 from ..config import Settings, load_settings
@@ -184,7 +185,11 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             total, first, last = store.summary()
             files = store.files()
-        return page(request, "imports.html", total=total, first=first, last=last, files=files, env_ok=demo or settings() is not None)
+            txs, _ = labelled_transactions(store, classifier(settings(), store)) if total else ([], 0)
+            unmapped = store.unmapped_accounts()
+        checks = integrity.check(txs, unmapped)
+        return page(request, "imports.html", total=total, first=first, last=last, files=files, checks=checks,
+                    env_ok=demo or settings() is not None)
 
     @app.post("/imports/upload")
     async def upload(request: Request):

@@ -203,6 +203,13 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
     if a.unmapped_accounts:
         s.append(Paragraph(esc("Account numbers not found in your .env (shown by last 4 characters): "
                                + ", ".join(a.unmapped_accounts) + ". Add them as ACCOUNT_<NAME>=… so transfers resolve correctly."), SMALL))
+    checks = a.integrity
+    if checks.findings:
+        s.append(Paragraph("Integrity checks", BODY))
+        for f in checks.findings:
+            s.append(Paragraph(esc(("Warning: " if f.level == "warn" else "Note: ") + f.text), SMALL))
+    else:
+        s.append(Paragraph("Integrity checks: balances follow on, card repayments match bank payments, no long gaps.", SMALL))
     s.append(Spacer(1, 6))
     if a.uncategorised:
         share = f"{a.uncategorised_total / a.spending:.1%}" if a.spending else "0%"

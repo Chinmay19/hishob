@@ -63,6 +63,10 @@ class AccountRegistry:
                 forms.setdefault(key.zfill(width), alias)
         return forms
 
+    def plain_number_aliases(self) -> set[str]:
+        """Aliases with a value registered as plain digits: their IBAN form cannot be listed by `known_forms`."""
+        return set(self._digits_to_alias.values())
+
     def resolve(self, raw: str) -> str | None:
         n = normalize(raw)
         if not n:

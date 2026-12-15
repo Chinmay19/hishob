@@ -67,12 +67,27 @@ def test_removing_an_account_from_env_unlinks_it_but_a_missing_env_changes_nothi
         assert s.relink(REG) == 1 and own_links(s) == [""]
 
 
+def test_a_stale_link_is_kept_only_when_a_plain_number_alias_cannot_be_proven(tmp_path):
+    digits = AccountRegistry({"MAIN": [MAIN], "POT": ["123456789"]})          # POT registered as plain digits
+    moved = AccountRegistry({"MAIN": [MAIN], "POT": ["NL00BUNQ0999999999"]})   # POT now names another account
+    with Store(tmp_path / "h.db", secret=b"k" * 32) as s:
+        s.import_file("a.csv", "a", "bunq", [tx(7, "-100.00", "Me", cp=POT)], digits)
+        assert own_links(s) == ["POT"]
+        assert s.relink(digits) == 0 and own_links(s) == ["POT"]             # IBAN form of a plain number: kept
+        assert s.relink(moved) == 1 and own_links(s) == [""]                  # provably not POT any more: unlinked
+
+
 def test_cli_import_labels_rows_and_applies_an_env_fix(demo, tmp_path, capsys):
     db = tmp_path / "h.db"
     assert main(["import", "--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--db", str(db)]) == 0
     assert "new labels" in capsys.readouterr().out
     with Store(db) as s:
         assert len(s.labels()) == s.summary()[0]
+    extra = tmp_path / "extra.toml"
+    extra.write_text('[[rule]]\nmatch = ["a"]\ncategory = "Synthetic test category"\n')
+    assert main(["import", "--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--db", str(db), "--rules", str(extra)]) == 0
+    with Store(db) as s:
+        assert any(sl.label.category == "Synthetic test category" for sl in s.labels().values())
 
 
 # ------------------------------------------------- #5: one-shot mode skips rows that overlapping exports repeat

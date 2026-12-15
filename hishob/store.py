@@ -168,19 +168,19 @@ class Store:
         """Re-derive `counterparty_own` for every stored row from its keyed counterparty hash, so a fixed .env takes
         effect without the original CSV. Returns how many rows changed; the caller commits (or rolls back for a dry run).
 
-        A hash that matches one of your accounts sets the link. A row that matches nothing keeps its link only while that
-        alias still exists in the registry: the IBAN form of a number you registered as plain digits cannot be hashed
-        from the .env alone, and import already linked those rows. An empty registry (no .env) changes nothing."""
+        A hash that matches one of your accounts sets the link. A row that matches nothing is unlinked, except when its
+        alias has a number registered as plain digits: the IBAN form of that number cannot be hashed from the .env alone,
+        and import already linked those rows. An empty registry (no .env) changes nothing."""
         if not registry:
             return 0
         by_hash = {self._hmac(form): alias for form, alias in registry.known_forms().items()}
-        aliases = set(registry.aliases)
+        unprovable = registry.plain_number_aliases()
         changed = 0
         rows = self.conn.execute("SELECT id, counterparty_hash, counterparty_own FROM transactions "
                                  "WHERE counterparty_hash <> ''").fetchall()
         for r in rows:
             own = r["counterparty_own"]
-            new = by_hash.get(r["counterparty_hash"]) or (own if own in aliases else "")
+            new = by_hash.get(r["counterparty_hash"]) or (own if own in unprovable else "")
             if new != own:
                 self.conn.execute("UPDATE transactions SET counterparty_own = ? WHERE id = ?", (new, r["id"]))
                 changed += 1

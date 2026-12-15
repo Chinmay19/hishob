@@ -1,7 +1,7 @@
 """Command line entry point.
 
   python -m hishob --input DIR --env FILE [--out report.pdf]      one-shot: CSVs -> PDF (no database)
-  python -m hishob import --input DIR --env FILE [--db FILE]      add exports to the SQLite store (safe to repeat)
+  python -m hishob import --input DIR --env FILE [--db FILE] [--rules F]  add exports to the SQLite store and label them (safe to repeat)
   python -m hishob reclassify --env FILE [--db FILE] [--dry-run]  re-label stored transactions from the current rules
   python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from the stored labels
   python -m hishob serve [--db FILE] [--env FILE] [--port N]      local web app at http://127.0.0.1:8000 (this computer only)
@@ -92,6 +92,8 @@ def cmd_import(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="hishob import", description="Add exports to the local database. Re-running or overlapping exports never create duplicates.")
     _add_common(ap, True)
     ap.add_argument("--db", type=Path, default=DEFAULT_DB, help=f"database file (default: {DEFAULT_DB.relative_to(ROOT)})")
+    ap.add_argument("--rules", "-r", type=Path, action="append", default=[],
+                    help="extra rules TOML, as for `reclassify` (unlocked labels are refreshed from these rules); repeatable")
     args = ap.parse_args(argv)
     settings = _load_env(args.env)
     if settings is None:
@@ -102,7 +104,7 @@ def cmd_import(argv: list[str]) -> int:
     loaded = load_directory(args.input, settings.registry)
     with Store(args.db) as store:
         results = store.import_loaded(loaded, settings.registry)
-        relabel = reclassify(store, _classifier(settings, [], store), relink=True)   # label new rows, apply an .env fix to old ones
+        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True)   # label new rows, apply an .env fix to old ones
         total, first, last = store.summary()
         unmapped = store.unmapped_accounts()
     for r in results:

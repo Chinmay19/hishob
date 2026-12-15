@@ -55,7 +55,7 @@ def eur2(x: Decimal | int | float) -> str:
 class CorrectionIn(BaseModel):
     scope: Literal["this", "merchant", "contains"]
     category: str = Field(max_length=200)
-    txn_ids: list[int] = Field(min_length=1, max_length=500)
+    txn_ids: list[int] = Field(min_length=1, max_length=20_000)      # an inbox group can hold every row of one merchant
     text: str = Field("", max_length=200)
     new_kind: Literal["spending", "income"] = "spending"
 

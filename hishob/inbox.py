@@ -1,6 +1,7 @@
 """B2: the "needs attention" queue. Pure functions over labelled rows; the web page renders the result.
 
-Items are grouped per merchant, so one decision clears every row of that merchant:
+Items are grouped per counterparty name (the thing a merchant rule matches), else per merchant, so one decision
+clears the whole group:
   * uncategorised spending, largest total first;
   * unclear income: an income label below LOW_CONFIDENCE (nothing matched, so it fell back to "Other income").
 Locked (manual) labels never appear. Ambiguous transfers join the queue with the context profile (B4).
@@ -93,7 +94,8 @@ def build(rows: list[LabelledRow]) -> Inbox:
             spending -= r.tx.amount
         what = _needs_attention(r)
         if what:
-            groups[f"{what}|{r.label.merchant}"].append(r)
+            name = r.tx.counterparty_name.strip()
+            groups[f"{what}|cp:{name}" if name else f"{what}|m:{r.label.merchant}"].append(r)
         elif r.label.kind in index and r.label.category != UNCATEGORISED:
             for w in words(r.label.merchant, r.tx.counterparty_name, r.tx.description):
                 index[r.label.kind][w][r.label.category] += 1

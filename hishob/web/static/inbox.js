@@ -2,9 +2,15 @@
 (() => {
   const token = document.querySelector('meta[name="csrf-token"]').content;
   const $ = (id) => document.getElementById(id);
-  const SKIP = "hishob.inbox.skip", LATER = "hishob.inbox.later";     // skip: this browser session; later: kept
+  // skip: this browser session; later: kept. Only SHA-256 hashes of the item keys are stored, never merchant names,
+  // and entries whose item has left the queue are pruned on every refresh.
+  const SKIP = "hishob.inbox.skip", LATER = "hishob.inbox.later";
   const load = (store, k) => new Set(JSON.parse(store.getItem(k) || "[]"));
   const save = (store, k, set) => store.setItem(k, JSON.stringify([...set]));
+  async function hash(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
   let data = {items: [], categories: {}};
   let current = null;
   let toastTimer = null;
@@ -123,6 +129,9 @@
   async function refresh() {
     const res = await fetch("/inbox/items");
     data = await res.json();
+    for (const i of data.items) i.key = await hash(i.key);
+    const live = new Set(data.items.map((i) => i.key));
+    for (const [store, k] of [[sessionStorage, SKIP], [localStorage, LATER]]) save(store, k, new Set([...load(store, k)].filter((h) => live.has(h))));
     render();
   }
   refresh().catch(() => { $("counter").textContent = "could not load the queue"; });

@@ -31,6 +31,14 @@ def test_groups_per_merchant_largest_first_and_skips_locked_rows():
     assert ib.items[0].txn_ids == [2, 3] and ib.items[0].has_name
 
 
+def test_rows_are_grouped_by_counterparty_name_so_one_merchant_rule_clears_the_group():
+    rows = [row(1, "SHOP ONE", "-5", "Uncategorised"), row(2, "SHOP ONE", "-6", "Uncategorised")]
+    other = row(3, "SHOP 1", "-7", "Uncategorised")
+    other = LabelledRow(3, other.tx, Label("spending", "Uncategorised", "Shop One", "test", 0.0), False, True)
+    items = inbox.build(rows + [other]).items
+    assert sorted(i.count for i in items) == [1, 2] and {i.merchant for i in items} == {"Shop One"}
+
+
 def test_unclear_income_is_queued_after_spending_and_confident_income_is_not():
     rows = [row(1, "SOMEONE", "150", "Other income", kind="income"), row(2, "EMPLOYER", "3000", "Salary", kind="income"),
             row(3, "SHOP", "-5", "Uncategorised")]
@@ -77,3 +85,30 @@ def test_inbox_page_and_items_and_accepting_a_suggestion_clears_the_merchant(web
     after = client.get("/inbox/items").json()
     assert item["key"] not in {i["key"] for i in after["items"]}
     assert after["uncategorised_total"] != data["uncategorised_total"]
+
+
+def _apply(client, token, body):
+    return client.post("/corrections/apply", json={"text": "", "new_kind": "spending", **body}, headers={"X-CSRF-Token": token})
+
+
+def test_accepting_a_nameless_group_labels_exactly_those_rows(web, monkeypatch):
+    client, token = web
+    item = next(i for i in client.get("/inbox/items").json()["items"] if i["kind"] == "uncategorised")
+    r = _apply(client, token, {"scope": "this", "category": "Dining out", "txn_ids": item["txn_ids"]})
+    assert r.status_code == 200
+    assert item["key"] not in {i["key"] for i in client.get("/inbox/items").json()["items"]}
+
+
+def test_accepting_unclear_income_moves_it_out_of_the_queue(demo, tmp_path):
+    from hishob.store import Store
+    db = tmp_path / "w.db"
+    client = TestClient(create_app(db, demo.dir / "demo.env", rules=lambda: []), base_url="http://127.0.0.1:8000")   # no rules: income is unclear
+    token = client.get("/imports").text.split('name="csrf-token" content="')[1].split('"')[0]
+    for p in sorted(demo.dir.glob("*.csv")):
+        client.post("/imports/upload", content=p.read_bytes(), headers={"X-CSRF-Token": token, "X-Filename": p.name})
+    with Store(db) as s:
+        s.set_manual_label(next(iter(s.labels())), "income", "Salary")          # so "Salary" exists as an income category
+    items = client.get("/inbox/items").json()["items"]
+    inc = next(i for i in items if i["kind"] == "unclear-income" and i["has_name"])
+    assert _apply(client, token, {"scope": "merchant", "category": "Salary", "txn_ids": [inc["example_id"]]}).status_code == 200
+    assert inc["key"] not in {i["key"] for i in client.get("/inbox/items").json()["items"]}

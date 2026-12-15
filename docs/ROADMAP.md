@@ -77,7 +77,7 @@ A purely on-device splitter would be more private for friends but could never li
 | B2 | Uncategorised inbox, "make a rule", live re-analysis | **P1** | M | B1 |
 | B3 | One-off marking, "habits" vs "everything" view | **P1** | S-M | A2, A4 |
 | B4 | Context profile (income, investing, recurring transfers) feeding the classifier | **P1** | M | A2 |
-| B5 | Integrity checks (balance chain, card reconciliation, unmapped accounts) | **P1** | S | A1 |
+| B5 | ~~Integrity checks (balance chain, card reconciliation, unmapped accounts)~~ **done** | **P1** | S | A1 |
 | C1 | Web dashboard (parity with PDF) + month-over-month trends | P2 | M | A4 |
 | C2 | PDF export from the DB (per month / custom range) | P2 | S | A1, B3 |
 | C3 | Chat v1: deterministic question answering | P2 | M | A2, C1 |
@@ -273,7 +273,9 @@ an unmatched large transfer to an external account lands in the inbox as **ambig
 **Transfer pairing:** an outflow in one account and an inflow of the same amount (±1 day) in another loaded account is proposed as an internal move even if one IBAN is missing from `.env`. Proposal only, one-click confirm, never silent.
 **Done when:** with the profile filled in, the synthetic data's monthly investing and salary are labelled with zero manual steps.
 
-## B5. Integrity checks (P1, S)
+## B5. Integrity checks (P1, S) — DONE
+
+**Result:** `hishob/integrity.py`; shown on `/imports`, in the PDF notes and as counts after `import`.
 
 Cheap and builds trust in the numbers; shown on `/imports` and in the PDF notes.
 - **ABN balance chain:** each row's `startsaldo` equals the previous row's `endsaldo` per account; a break means missing rows (flag the date range).

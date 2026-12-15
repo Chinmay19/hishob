@@ -27,5 +27,18 @@
   </table>
   {% else %}<p class="muted">Nothing imported yet.</p>{% endif %}
 </section>
+{% if total %}
+<section class="card" id="checks">
+  <h2>Integrity checks</h2>
+  {% if checks.ok %}<p class="notice">{{ checks.all_clear() }}{% if checks.findings %} A few notes below.{% endif %}</p>{% endif %}
+  {% if checks.findings %}
+  <ul class="results">{% for f in checks.findings %}<li class="{{ 'warn' if f.level == 'warn' else '' }}">{{ f.text }}</li>{% endfor %}</ul>
+  {% endif %}
+  <table>
+    <thead><tr><th>Account</th><th>First</th><th>Last</th><th class="num">Transactions</th></tr></thead>
+    <tbody>{% for c in checks.coverage %}<tr><td>{{ c.account }}</td><td>{{ c.first }}</td><td>{{ c.last }}</td><td class="num">{{ "{:,}".format(c.rows) }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
 {% endblock %}
 {% block scripts %}{% if not demo %}<script src="/static/imports.js"></script>{% endif %}{% endblock %}

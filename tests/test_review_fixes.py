@@ -122,6 +122,25 @@ def test_one_shot_report_counts_overlapping_exports_once(demo, tmp_path, capsys)
     assert f"{demo.truth['n_transactions']} transactions" in out
 
 
+def test_one_shot_report_with_a_sub_cent_amount_fails_cleanly(demo, tmp_path, monkeypatch, capsys):
+    import hishob.cli as cli
+    real = cli.load_directory
+
+    def with_sub_cent(*a, **k):
+        loaded = real(*a, **k)
+        loaded.transactions[0].amount = D("12.345")
+        return loaded
+    monkeypatch.setattr(cli, "load_directory", with_sub_cent)
+    assert main(["--input", str(demo.dir), "--env", str(demo.dir / "demo.env"), "--out", str(tmp_path / "r.pdf")]) == 2
+    assert "12.345" not in capsys.readouterr().err
+
+
+def test_a_long_zero_padded_plain_number_keeps_its_link(tmp_path):
+    with Store(tmp_path / "h.db", secret=b"k" * 32) as s:
+        s.import_file("a.csv", "a", "abn", [tx(7, "-100.00", "Me", cp="000000000123456789")], REG_FIXED)
+        assert own_links(s) == ["POT"] and s.relink(REG_FIXED) == []
+
+
 # ------------------------------------------------- #6: edge cases that crashed the report and the dashboard
 def _t(day, amount, kind, category):
     return Transaction(date=date(2026, 1, day), amount=D(amount), account="M", source="bunq", kind=kind,

@@ -59,7 +59,7 @@ class AccountRegistry:
         for n, alias in self._exact.items():
             forms.setdefault(n, alias)
         for key, alias in self._iban_to_alias.items():
-            for width in range(len(key), max(len(key), 10) + 1):
+            for width in range(len(key), 19):                  # any zero padding up to 18 digits
                 forms.setdefault(key.zfill(width), alias)
         return forms
 

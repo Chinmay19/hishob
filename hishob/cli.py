@@ -233,7 +233,11 @@ def main(argv: list[str] | None = None) -> int:
     if not loaded.transactions:
         print("No transactions found. Check --input (only top-level *.csv files are read).", file=sys.stderr)
         return 1
-    deduped = _dedupe(loaded, settings.registry)
+    try:
+        deduped = _dedupe(loaded, settings.registry)
+    except ValueError:                                  # e.g. a sub-cent amount; say nothing about the content
+        print("An export could not be read: it holds an amount the bank format does not allow. Check the CSV is unmodified.", file=sys.stderr)
+        return 2
     if len(deduped) < len(loaded.transactions):
         print(f"  skipped {len(loaded.transactions) - len(deduped)} rows that overlapping exports list twice")
     txs = [t for t in deduped

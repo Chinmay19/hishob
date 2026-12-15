@@ -1,7 +1,7 @@
 """Command line entry point.
 
   python -m hishob --input DIR --env FILE [--out report.pdf]      one-shot: CSVs -> PDF (no database)
-  python -m hishob import --input DIR --env FILE [--db FILE]      add exports to the SQLite store (safe to repeat)
+  python -m hishob import --input DIR --env FILE [--db FILE] [--rules F]  add exports to the SQLite store and label them (safe to repeat)
   python -m hishob reclassify --env FILE [--db FILE] [--dry-run]  re-label stored transactions from the current rules
   python -m hishob report --env FILE [--db FILE] [--out ...]      PDF from the stored labels
   python -m hishob serve [--db FILE] [--env FILE] [--port N]      local web app at http://127.0.0.1:8000 (this computer only)
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import secrets
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -62,6 +63,14 @@ def _make_report(txs, files, unrecognised, unmapped, out: Path | None) -> int:
     return 0
 
 
+def _dedupe(loaded, registry) -> list:
+    """Drop the rows that overlapping exports list twice, with exactly the rules the database uses on import.
+    The throw-away database lives in memory only, under a random key."""
+    with Store(":memory:", secret=secrets.token_bytes(32)) as mem:
+        mem.import_loaded(loaded, registry)
+        return mem.load_transactions()
+
+
 def _classifier(settings, extra_rules: list[Path], store: Store) -> Classifier:
     return classifier_for(store, _rules(extra_rules), settings.registry, settings.owner_names)   # rules made in the app count too
 
@@ -83,6 +92,8 @@ def cmd_import(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="hishob import", description="Add exports to the local database. Re-running or overlapping exports never create duplicates.")
     _add_common(ap, True)
     ap.add_argument("--db", type=Path, default=DEFAULT_DB, help=f"database file (default: {DEFAULT_DB.relative_to(ROOT)})")
+    ap.add_argument("--rules", "-r", type=Path, action="append", default=[],
+                    help="extra rules TOML, as for `reclassify`; given, every unlocked label is refreshed, otherwise only new and re-linked rows are labelled; repeatable")
     args = ap.parse_args(argv)
     settings = _load_env(args.env)
     if settings is None:
@@ -93,6 +104,8 @@ def cmd_import(argv: list[str]) -> int:
     loaded = load_directory(args.input, settings.registry)
     with Store(args.db) as store:
         results = store.import_loaded(loaded, settings.registry)
+        relabel = reclassify(store, _classifier(settings, args.rules, store), relink=True, only_unlabelled=not args.rules,
+                             relinked_ids=[i for r in results for i in r.relinked_ids])   # label new rows, apply an .env fix; --rules refreshes all
         total, first, last = store.summary()
         unmapped = store.unmapped_accounts()
     for r in results:
@@ -103,13 +116,16 @@ def cmd_import(argv: list[str]) -> int:
         print(f"  skipped {name}: unrecognised format")
     if unmapped:
         print("  warning: account numbers not in env file (last 4): " + ", ".join(sorted(unmapped)))
+    for line in relabel.describe():                     # aggregate-only, like `reclassify`
+        print(f"  {line}")
     print(f"Database now holds {total} transactions" + (f", {first} to {last}" if total else ""))
     return 0 if results or loaded.unrecognised else 1
 
 
 def cmd_reclassify(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="hishob reclassify", description="Re-label every stored transaction from the current rules. "
-                                 "Labels you set by hand (locked) are never changed. Transactions themselves are never modified.")
+                                 "Labels you set by hand (locked) are never changed. Transactions are not modified, except that "
+                                 "links to your own accounts are refreshed from the current env file.")
     _add_common(ap, False)
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
     ap.add_argument("--rules", "-r", type=Path, action="append", default=[])
@@ -122,7 +138,7 @@ def cmd_reclassify(argv: list[str]) -> int:
     if settings is None:
         return 2
     with Store(args.db) as store:
-        result = reclassify(store, _classifier(settings, args.rules, store), dry_run=args.dry_run)
+        result = reclassify(store, _classifier(settings, args.rules, store), dry_run=args.dry_run, relink=True)
     print(f"{result.total} transactions" + (" (dry run, nothing saved)" if args.dry_run else ""))
     for line in result.describe():                      # aggregate-only: counts and category names, never descriptions
         print(f"  {line}")
@@ -217,7 +233,14 @@ def main(argv: list[str] | None = None) -> int:
     if not loaded.transactions:
         print("No transactions found. Check --input (only top-level *.csv files are read).", file=sys.stderr)
         return 1
-    txs = [t for t in loaded.transactions
+    try:
+        deduped = _dedupe(loaded, settings.registry)
+    except ValueError:                                  # e.g. a sub-cent amount; say nothing about the content
+        print("An export could not be read: it holds an amount the bank format does not allow. Check the CSV is unmodified.", file=sys.stderr)
+        return 2
+    if len(deduped) < len(loaded.transactions):
+        print(f"  skipped {len(loaded.transactions) - len(deduped)} rows that overlapping exports list twice")
+    txs = [t for t in deduped
            if (not args.date_from or t.date >= args.date_from) and (not args.date_to or t.date <= args.date_to)]
     if not txs:
         print("No transactions inside the requested date range.", file=sys.stderr)

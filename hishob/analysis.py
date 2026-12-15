@@ -229,7 +229,7 @@ def _observations(a: Analysis, spend: list[Transaction], mer: dict) -> list[str]
         f"You spent {_eur(a.spending)} across {a.start:%d %b %Y} – {a.end:%d %b %Y}; "
         f"about {_eur(a.avg_monthly_spending)} per month over the {a.n_full_months} complete month(s)."
     )
-    if a.spend_by_category:
+    if a.spend_by_category and a.spending > 0:          # refunds can cancel spending out exactly
         c, v = a.spend_by_category[0]
         obs.append(f"Biggest category: {c} at {_eur(v)} ({v / a.spending:.0%} of spending).")
     fixed = sum((r.monthly for r in a.recurring), ZERO)

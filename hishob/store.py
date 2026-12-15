@@ -19,7 +19,7 @@ import os
 import re
 import secrets
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -37,7 +37,7 @@ SCHEMA_VERSION = latest_version()      # number of the newest file in hishob/mig
 def to_cents(amount: Decimal) -> int:
     cents = Decimal(amount) * 100
     if cents != cents.to_integral_value():
-        raise ValueError(f"amount {amount} has sub-cent precision")
+        raise ValueError("an amount has sub-cent precision")       # never echo the amount: errors can reach logs
     return int(cents)
 
 
@@ -74,6 +74,7 @@ class FileImport:
     new: int                  # rows added to the database
     relinked: int             # existing rows whose account alias / own-account link changed (e.g. after fixing .env)
     seen_before: bool         # this exact file was imported earlier
+    relinked_ids: list[int] = field(default_factory=list)   # those rows' ids, so the caller can relabel them
 
     @property
     def duplicates(self) -> int:
@@ -111,7 +112,8 @@ class Store:
     def import_file(self, name: str, sha256: str, source: str, txs: list[Transaction],
                     registry: AccountRegistry) -> FileImport:
         """Add one file's rows. Safe to call repeatedly and with overlapping files."""
-        new = relinked = 0
+        new = 0
+        relinked_ids: list[int] = []
         with self.conn:                                    # one transaction: all rows or none
             row = self.conn.execute("SELECT id FROM imports WHERE sha256 = ?", (sha256,)).fetchone()
             seen = row is not None
@@ -148,21 +150,43 @@ class Store:
                 else:                                      # already stored: refresh only the .env-derived columns
                     upd = self.conn.execute(
                         "UPDATE transactions SET account = ?, counterparty_own = ? "
-                        "WHERE fingerprint = ? AND seq = ? AND (account <> ? OR counterparty_own <> ?)",
-                        (t.account, own, fingerprint, seq, t.account, own))
-                    if upd.rowcount:
-                        relinked += 1
+                        "WHERE fingerprint = ? AND seq = ? AND (account <> ? OR counterparty_own <> ?) RETURNING id",
+                        (t.account, own, fingerprint, seq, t.account, own)).fetchone()
+                    if upd:
+                        relinked_ids.append(upd["id"])
                         self.conn.execute("INSERT OR IGNORE INTO accounts(alias, bank) VALUES (?,?)", (t.account, t.source))
             if not seen:
                 self.conn.execute("UPDATE imports SET new_rows = ? WHERE id = ?", (new, import_id))
             self.conn.execute("DELETE FROM accounts WHERE alias NOT IN (SELECT DISTINCT account FROM transactions)")
-        return FileImport(name, source, len(txs), new, relinked, seen)
+        return FileImport(name, source, len(txs), new, len(relinked_ids), seen, relinked_ids)
 
     def import_loaded(self, loaded: LoadResult, registry: AccountRegistry) -> list[FileImport]:
         by_file: dict[str, list[Transaction]] = {}
         for t in loaded.transactions:
             by_file.setdefault(t.source_file, []).append(t)
         return [self.import_file(f.name, f.sha256, f.source, by_file.get(f.name, []), registry) for f in loaded.files]
+
+    def relink(self, registry: AccountRegistry) -> list[int]:
+        """Re-derive `counterparty_own` for every stored row from its keyed counterparty hash, so a fixed .env takes
+        effect without the original CSV. Returns the ids of the rows that changed; the caller commits (or rolls back for a dry run).
+
+        A hash that matches one of your accounts sets the link. A row that matches nothing is unlinked, except when its
+        alias has a number registered as plain digits: the IBAN form of that number cannot be hashed from the .env alone,
+        and import already linked those rows. An empty registry (no .env) changes nothing."""
+        if not registry:
+            return []
+        by_hash = {self._hmac(form): alias for form, alias in registry.known_forms().items()}
+        unprovable = registry.plain_number_aliases()
+        changed: list[int] = []
+        rows = self.conn.execute("SELECT id, counterparty_hash, counterparty_own FROM transactions "
+                                 "WHERE counterparty_hash <> ''").fetchall()
+        for r in rows:
+            own = r["counterparty_own"]
+            new = by_hash.get(r["counterparty_hash"]) or (own if own in unprovable else "")
+            if new != own:
+                self.conn.execute("UPDATE transactions SET counterparty_own = ? WHERE id = ?", (new, r["id"]))
+                changed.append(r["id"])
+        return changed
 
     # --------------------------------------------------------------- read
     @staticmethod

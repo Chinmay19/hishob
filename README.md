@@ -102,7 +102,10 @@ uv run python -m hishob report --env .env                      # PDF from the st
 
 The database lives in `data/hishob.db` (gitignored; override with `--db`). Money is stored as integer cents, full account numbers are never written
 (counterparties are kept as keyed hashes, key in `data/.secret`), and re-importing the same or overlapping exports adds nothing.
-If you fix your `.env` after a first import, just import again: existing rows are re-linked, not duplicated.
+If you fix your `.env` after a first import, run `reclassify` (or import again): stored rows are re-linked to your accounts
+from their keyed hashes, so the original CSVs are not needed, and nothing is duplicated.
+One exception: an account you add as a plain number (no IBAN) is only linked to rows that list it as an IBAN when you
+import those CSVs again, because the IBAN cannot be worked out from the plain number.
 
 ## Tests
 

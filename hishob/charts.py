@@ -77,7 +77,7 @@ def category_bars(a: Analysis, top: int = 12) -> bytes:
     for b, v in zip(bars, vals):
         ax.text(v, b.get_y() + b.get_height() / 2, f"  €{v:,.0f}  ({v / total:.0%})", va="center", fontsize=7)
     ax.xaxis.set_major_formatter(_EUR)
-    ax.set_xlim(0, max(vals) * 1.22)
+    ax.set_xlim(0, max([*vals, 0.0]) * 1.22 or 1)      # no spending in range: an empty chart, not a crash
     _style(ax, "x")
     return _png(fig)
 

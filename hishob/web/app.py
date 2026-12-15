@@ -212,8 +212,11 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                 except Exception:                                # noqa: BLE001 - say nothing about the content, not even in logs
                     raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
             with Store(db_path) as store:
-                results = store.import_loaded(loaded, s.registry)
-                reclassify(store, classifier(s, store))             # new rows get labels; manual (locked) labels stay
+                try:
+                    results = store.import_loaded(loaded, s.registry)
+                except ValueError:                               # e.g. a sub-cent amount; the import was rolled back
+                    raise HTTPException(422, "This file looks like a supported export but could not be read. Check that it is the unmodified CSV from your bank.") from None
+                reclassify(store, classifier(s, store), relink=True)   # new rows get labels, an .env fix re-links; manual (locked) labels stay
             return loaded, results
 
         loaded, results = await run_in_threadpool(work)

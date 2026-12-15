@@ -37,7 +37,7 @@ SCHEMA_VERSION = latest_version()      # number of the newest file in hishob/mig
 def to_cents(amount: Decimal) -> int:
     cents = Decimal(amount) * 100
     if cents != cents.to_integral_value():
-        raise ValueError(f"amount {amount} has sub-cent precision")
+        raise ValueError("an amount has sub-cent precision")       # never echo the amount: errors can reach logs
     return int(cents)
 
 
@@ -163,6 +163,28 @@ class Store:
         for t in loaded.transactions:
             by_file.setdefault(t.source_file, []).append(t)
         return [self.import_file(f.name, f.sha256, f.source, by_file.get(f.name, []), registry) for f in loaded.files]
+
+    def relink(self, registry: AccountRegistry) -> int:
+        """Re-derive `counterparty_own` for every stored row from its keyed counterparty hash, so a fixed .env takes
+        effect without the original CSV. Returns how many rows changed; the caller commits (or rolls back for a dry run).
+
+        A hash that matches one of your accounts sets the link. A row that matches nothing keeps its link only while that
+        alias still exists in the registry: the IBAN form of a number you registered as plain digits cannot be hashed
+        from the .env alone, and import already linked those rows. An empty registry (no .env) changes nothing."""
+        if not registry:
+            return 0
+        by_hash = {self._hmac(form): alias for form, alias in registry.known_forms().items()}
+        aliases = set(registry.aliases)
+        changed = 0
+        rows = self.conn.execute("SELECT id, counterparty_hash, counterparty_own FROM transactions "
+                                 "WHERE counterparty_hash <> ''").fetchall()
+        for r in rows:
+            own = r["counterparty_own"]
+            new = by_hash.get(r["counterparty_hash"]) or (own if own in aliases else "")
+            if new != own:
+                self.conn.execute("UPDATE transactions SET counterparty_own = ? WHERE id = ?", (new, r["id"]))
+                changed += 1
+        return changed
 
     # --------------------------------------------------------------- read
     @staticmethod

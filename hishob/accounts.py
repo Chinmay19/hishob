@@ -51,6 +51,18 @@ class AccountRegistry:
     def __bool__(self) -> bool:
         return bool(self._exact)
 
+    def known_forms(self) -> dict[str, str]:
+        """Every normalised account-number string that `resolve` maps to an alias, as far as it can be listed: each
+        registered value, plus the plain-number forms of a registered IBAN (with and without leading zeros). The IBAN
+        form of a number registered as plain digits cannot be listed, because the bank code is not known."""
+        forms: dict[str, str] = {}
+        for n, alias in self._exact.items():
+            forms.setdefault(n, alias)
+        for key, alias in self._iban_to_alias.items():
+            for width in range(len(key), max(len(key), 10) + 1):
+                forms.setdefault(key.zfill(width), alias)
+        return forms
+
     def resolve(self, raw: str) -> str | None:
         n = normalize(raw)
         if not n:

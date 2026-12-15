@@ -89,7 +89,8 @@ def test_transfer_pairs_match_the_same_amount_across_accounts_within_a_day():
     rows = [r(1, "-500", "A", 10), r(2, "500", "B", 11), r(3, "-70", "A", 12), r(4, "70", "A", 12),   # same account: no
             r(5, "-90", "A", 14), r(6, "90", "B", 17),                                              # three days apart: no
             r(7, "-30", "A", 20, locked=True), r(8, "30", "B", 20),                                   # locked: no
-            r(9, "-40", "A", 21, kind="transfer"), r(10, "40", "B", 21)]                              # already a transfer: no
+            r(9, "-40", "A", 21, kind="transfer"), r(10, "40", "B", 21),                              # already a transfer: no
+            r(11, "-60", "A", 22, kind="card_payment"), r(12, "60", "B", 22)]                         # a card repayment: no
     assert [(p.out_id, p.in_id, p.amount) for p in prof.transfer_pairs(rows)] == [(1, 2, D("500"))]
 
 

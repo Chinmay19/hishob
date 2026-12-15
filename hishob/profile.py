@@ -9,7 +9,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from .classify import Label
-from .models import INCOME, INVESTMENT, SPENDING, TRANSFER, Transaction
+from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transaction
 
 CONF_CONTEXT = 0.7
 TYPES = ("income", "transfer", "person")
@@ -109,7 +109,7 @@ class Pair:
 def transfer_pairs(rows) -> list[Pair]:
     """An outflow in one of your accounts and an inflow of the same amount (within a day) in another, neither already a
     transfer or locked: probably a move between your own accounts with one account number missing from .env."""
-    free = [r for r in rows if not r.locked and r.label.kind not in (TRANSFER, INVESTMENT) and r.tx.source != "amex"]
+    free = [r for r in rows if not r.locked and r.label.kind not in (TRANSFER, INVESTMENT, CARD_PAYMENT) and r.tx.source != "amex"]
     ins: dict[Decimal, list] = {}                                     # inflows by amount, so each outflow checks only its peers
     for r in sorted((r for r in free if r.tx.amount > 0), key=lambda r: r.tx.date):
         ins.setdefault(r.tx.amount, []).append(r)

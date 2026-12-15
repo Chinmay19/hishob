@@ -70,6 +70,7 @@ class Analysis:
     one_offs: list[Transaction] = field(default_factory=list)   # always listed, in both views
     one_off_spending: Decimal = ZERO            # spending - the same view without one-offs (positive = money out)
     one_off_income: Decimal = ZERO
+    one_off_invested: Decimal = ZERO            # transfers have no total to differ, so a flagged one changes nothing
 
     income: Decimal = ZERO
     spending: Decimal = ZERO
@@ -138,6 +139,7 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
     a.one_offs = sorted((t for t in all_txs if t.one_off), key=lambda t: t.date)
     a.one_off_spending = -sum((t.amount for t in a.one_offs if t.kind == SPENDING), ZERO)
     a.one_off_income = sum((t.amount for t in a.one_offs if t.kind == INCOME), ZERO)
+    a.one_off_invested = -sum((t.amount for t in a.one_offs if t.kind == INVESTMENT), ZERO)
 
     spend = [t for t in txs if t.kind == SPENDING]
     income = [t for t in txs if t.kind == INCOME]

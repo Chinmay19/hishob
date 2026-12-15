@@ -34,11 +34,11 @@ def mark(store: Store, life: Life, txn_ids: list[int], one_off: bool, note: str 
         raise OneOffError("Unknown transaction.")
     before = events_by_txn(life)
     ev = life.create_event(event) if (one_off and event.strip()) else None
-    for i in txn_ids:                                  # life.db first: if the finance write then fails, restore the links
-        life.unlink(TXN, i, EVENT, PART_OF)
-        if ev:
-            life.link(TXN, i, EVENT, ev.id, PART_OF)
-    try:
+    try:                                               # life.db first: if anything after fails, restore the links
+        for i in txn_ids:
+            life.unlink(TXN, i, EVENT, PART_OF)
+            if ev:
+                life.link(TXN, i, EVENT, ev.id, PART_OF)
         store.set_one_off(txn_ids, one_off, note if one_off else "")
     except Exception:
         for i in txn_ids:
@@ -68,16 +68,17 @@ def suggest(rows: list[LabelledRow], recurring_merchants: set[str], min_amount: 
     """Spending or income of at least max(min_amount, factor x the median of the *other* transactions in its category),
     from a merchant that is not recurring, and not already flagged. Largest first. A category with nothing else in it
     only needs min_amount (a single large gift is the classic one-off)."""
+    def usual(r: LabelledRow) -> bool:                # what "normal" is made of: unflagged, money in the expected direction
+        return r.label.kind in (SPENDING, INCOME) and not r.tx.one_off and (r.label.kind == SPENDING) == (r.tx.amount < 0)
+
     by_cat: dict[tuple[str, str], list[Decimal]] = defaultdict(list)
     for r in rows:
-        if r.label.kind in (SPENDING, INCOME):
+        if usual(r):
             by_cat[(r.label.kind, r.label.category)].append(abs(r.tx.amount))
     out = []
     for r in rows:
-        if r.tx.one_off or r.label.kind not in (SPENDING, INCOME) or r.label.merchant in recurring_merchants:
-            continue
-        if (r.label.kind == SPENDING) != (r.tx.amount < 0):
-            continue                                    # refunds and stray debits are not one-off candidates
+        if not usual(r) or r.label.merchant in recurring_merchants:
+            continue                                    # flagged rows, refunds and stray debits are not candidates
         amount = abs(r.tx.amount)
         if amount < min_amount:
             continue

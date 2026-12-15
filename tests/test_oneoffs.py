@@ -94,8 +94,18 @@ def test_habits_leaves_one_offs_out_and_the_difference_reconciles(db, demo, tmp_
     assert every.one_off_spending > 0 and len(every.one_offs) == len(habits.one_offs) == 2
     assert every.spending - habits.spending == every.one_off_spending
     assert every.income - habits.income == every.one_off_income
+    assert every.invested - habits.invested == every.one_off_invested
     assert habits.n_transactions == every.n_transactions - 2 and habits.avg_monthly_spending < every.avg_monthly_spending
     assert habits.integrity.coverage == every.integrity.coverage                  # integrity always sees every row
+
+
+def test_a_flagged_investment_and_transfer_still_reconcile(demo):
+    txs = [replace(t) for t in demo.loaded.transactions]
+    for kind in ("investment", "transfer"):
+        next(t for t in txs if t.kind == kind and not t.one_off).one_off = True
+    every, habits = analyse(txs), analyse(txs, view=HABITS)
+    assert every.invested - habits.invested == every.one_off_invested > 0
+    assert (every.spending, every.income) == (habits.spending, habits.income)
 
 
 def test_habits_with_nothing_flagged_equals_everything(demo):

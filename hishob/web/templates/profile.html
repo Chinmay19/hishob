@@ -53,7 +53,7 @@
   {% if investing %}
   <table><thead><tr><th>Month</th><th class="num">Invested</th>{% if target is not none %}<th class="num">Target</th><th></th>{% endif %}</tr></thead>
   <tbody>{% for m, inv, t in investing %}<tr><td>{{ m }}</td><td class="num">{{ inv|eur }}</td>
-    {% if t is not none %}<td class="num">{{ t|eur }}</td><td>{% if inv >= t %}<span class="good">on target</span>{% else %}<span class="muted">{{ (t - inv)|eur }} short</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+    {% if t is not none %}<td class="num">{{ t|eur }}</td><td>{% if inv >= t %}<span class="good">on target</span>{% elif loop.last and running %}<span class="muted">{{ (t - inv)|eur }} to go this month</span>{% else %}<span class="muted">{{ (t - inv)|eur }} short</span>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table>
   {% endif %}
 </section>
 {% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}

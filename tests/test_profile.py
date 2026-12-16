@@ -76,6 +76,7 @@ def test_a_large_unexplained_bank_transfer_is_ambiguous_and_goes_to_the_inbox():
     assert not prof.is_ambiguous_transfer(tx("-100", txn_type="SEPA Overboeking"), default)          # too small
     assert not prof.is_ambiguous_transfer(tx("-400", txn_type="BEA"), default)                         # a card payment
     assert not prof.is_ambiguous_transfer(tx("-400", txn_type="SEPA Incasso"), default)                # a direct debit
+    assert not prof.is_ambiguous_transfer(tx("-400", txn_type="iDEAL", desc="iDEAL webshop"), default)  # a shop payment
     assert not prof.is_ambiguous_transfer(big, Label("spending", "Gifts", "Someone", "rule:x", 0.9))   # explained
     rows = [LabelledRow(1, big, default, False, True), LabelledRow(2, tx("-5", name="KIOSK"), default, False, True)]
     ib = inbox.build(rows)

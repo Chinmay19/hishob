@@ -9,6 +9,7 @@ import hmac
 import secrets
 import tempfile
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -228,7 +229,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             if r.label.reason.startswith("context:"):
                 used[r.label.reason] = used.get(r.label.reason, 0) + 1
         return page(request, "profile.html", items=[(it, used.get(f"context:{it.id}", 0), people.get(it.person_id, "")) for it in items],
-                    target=target, investing=prof.investing_by_month(rows, target), categories=sorted(categories, key=str.casefold),
+                    target=target, investing=prof.investing_by_month(rows, target),
+                    running=bool(rows) and max(r.tx.date for r in rows).strftime("%Y-%m") == date.today().strftime("%Y-%m"), categories=sorted(categories, key=str.casefold),
                     accounts=sorted({r.tx.account for r in rows if r.tx.account}))
 
     @app.post("/profile/items")

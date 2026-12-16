@@ -14,7 +14,7 @@ from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transa
 CONF_CONTEXT = 0.7
 TYPES = ("income", "transfer", "person")
 AMBIGUOUS_MIN = Decimal(250)                     # an unmatched outgoing bank transfer from this size up is "ambiguous"
-_BANK_TRANSFER = re.compile(r"overboeking|transfer|sepa(?!.*incasso)|ideal", re.I)
+_BANK_TRANSFER = re.compile(r"overboeking|transfer|sepa(?!.*incasso)", re.I)          # not iDEAL: that is a shop payment
 MAX_TEXT = 80
 INTERNAL = "Internal transfer"                  # category and merchant of a confirmed move between your own accounts
 
@@ -125,7 +125,8 @@ def transfer_pairs(rows) -> list[Pair]:
 
 
 def investing_by_month(rows, target: Decimal | None) -> list[tuple[str, Decimal, Decimal | None]]:
-    """(month, invested, target) for the last 6 months that have data."""
+    """(month, invested, target) for the last 6 months that have data. The last month may still be running: the page
+    marks it with `month_is_running`."""
     by_m: dict[str, Decimal] = {}
     for r in rows:
         by_m.setdefault(r.tx.month, Decimal(0))

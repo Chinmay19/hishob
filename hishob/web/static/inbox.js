@@ -92,7 +92,8 @@
     const sample = el("div", "muted small", i.sample);
     const sugg = el("div", "suggest");
     i.suggestions.forEach((c, n) => {
-      const b = el("button", "btn small-btn", `${n + 1} ${c}`); b.type = "button";
+      const b = el("button", "btn small-btn"); b.type = "button";
+      b.append(el("span", "k", String(n + 1)), document.createTextNode(c));
       b.addEventListener("click", () => accept(i, c));
       sugg.append(b);
     });
@@ -100,7 +101,12 @@
     other.append(el("option", "", "Other category…"), ...Object.keys(data.categories).map((c) => { const o = el("option", "", c); o.value = c; return o; }));
     other.addEventListener("change", () => { if (other.selectedIndex > 0) accept(i, other.value); });
     const acts = el("div", "acts");
-    const mk = (label, fn) => { const b = el("button", "link", label); b.type = "button"; b.addEventListener("click", fn); return b; };
+    const mk = (label, fn) => {                       // "r rule…" -> a key cap for "r", then the words
+      const b = el("button", "link"); b.type = "button"; b.addEventListener("click", fn);
+      const m = /^([a-z]) (.*)$/.exec(label);
+      if (m) b.append(el("kbd", "", m[1]), document.createTextNode(m[2])); else b.textContent = label;
+      return b;
+    };
     acts.append(other, mk("r rule…", () => openRule(i)));
     if (i.kind === "ambiguous-transfer") acts.append(mk("t my own account", () => transfer(i.txn_ids)));
     if (parked) acts.append(mk("back to queue", () => { const s = load(localStorage, LATER); s.delete(i.key); save(localStorage, LATER, s); render(); }));

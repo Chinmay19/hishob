@@ -4,23 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
+  <meta name="color-scheme" content="dark">
   <title>{% block title %}hishob{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css">
 </head>
+{%- set path = request.url.path -%}
+{%- set sections = [
+  ("Overview", [
+    ("/", "Dashboard", path == "/" or path.startswith("/category/"), "M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z"),
+    ("/inbox", "Inbox", path == "/inbox", "M4 13l2.5-8h11L20 13M4 13v6h16v-6M4 13h4.5l1.5 2.5h4l1.5-2.5H20"),
+  ]),
+  ("Context", [
+    ("/events", "Events", path.startswith("/events"), "M5 6h14v14H5zM5 10h14M9 3.5v4M15 3.5v4"),
+    ("/profile", "Profile", path == "/profile", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"),
+  ]),
+  ("Data", [
+    ("/imports", "Imports", path == "/imports", "M12 15V4M7.5 8.5L12 4l4.5 4.5M4.5 14v6h15v-6"),
+  ]),
+] -%}
 <body>
-  <header class="top">
-    <a class="brand" href="/">hishob</a>
-    <nav>
-      <a href="/" {% if request.url.path == "/" %}aria-current="page"{% endif %}>Dashboard</a>
-      <a href="/inbox" {% if request.url.path == "/inbox" %}aria-current="page"{% endif %}>Inbox</a>
-      <a href="/events" {% if request.url.path.startswith("/events") %}aria-current="page"{% endif %}>Events</a>
-      <a href="/profile" {% if request.url.path == "/profile" %}aria-current="page"{% endif %}>Profile</a>
-      <a href="/imports" {% if request.url.path == "/imports" %}aria-current="page"{% endif %}>Imports</a>
+  <aside class="sidebar">
+    <a class="sb-head" href="/"><span class="logo" aria-hidden="true">h</span><span class="t-sub">hishob</span></a>
+    <nav aria-label="Main">
+      {%- for name, items in sections %}
+      <div class="sb-sec t-meta subtle">{{ name }}</div>
+      {%- for href, label, on, icon in items %}
+      <a class="nav{{ ' on' if on }}" href="{{ href }}" {% if on %}aria-current="page"{% endif %}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}</a>
+      {%- endfor %}
+      {%- endfor %}
     </nav>
-    <span class="local">runs on this computer only</span>
-  </header>
-  {% if demo %}<div class="demo-banner">Demo mode: this is synthetic sample data in a temporary database. Nothing here is yours, and it disappears when you stop the app. To use your own data, restart without <code>--demo</code>.</div>{% endif %}
-  <main>{% block main %}{% endblock %}</main>
+    <div class="sb-foot">
+      {% if demo %}<span class="badge b-amber">Demo data</span>{% endif %}
+      <p class="t-cap subtle local"><span class="dot ok" aria-hidden="true"></span>Runs on this computer only</p>
+    </div>
+  </aside>
+  <div class="frame">
+    {% if demo %}<div class="demo-banner t-sm">Demo mode: synthetic sample data in a temporary database. Nothing here is yours, and it disappears when you stop the app. To use your own data, restart without <code>--demo</code>.</div>{% endif %}
+    <div class="body"><div class="wrap"><main>{% block main %}{% endblock %}</main></div></div>
+  </div>
   {% block dialogs %}{% endblock %}
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   {% block scripts %}{% endblock %}

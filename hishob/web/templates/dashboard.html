@@ -3,7 +3,7 @@
 {% block main %}
 {% if not analysis %}
 <h1>Dashboard</h1>
-<section class="card empty"><h2>No transactions yet</h2><p>Import your bank exports to see your spending. <a class="btn" href="/imports">Go to Imports</a></p></section>
+<section class="card empty"><h2>No transactions yet</h2><p>Import your bank exports to see your spending. </p><p><a class="btn" href="/imports">Go to Imports</a></p></section>
 {% else %}
 <h1>Dashboard <small>{{ analysis.start }} to {{ analysis.end }} · {{ "{:,}".format(analysis.n_transactions) }} transactions</small></h1>
 <nav class="toggle" aria-label="View">
@@ -17,6 +17,7 @@
   <div class="kpi"><span>Invested</span><strong>{{ analysis.invested|eur }}</strong></div>
   <div class="kpi"><span>Savings rate</span><strong>{% if analysis.savings_rate is not none %}{{ "%.0f"|format(analysis.savings_rate * 100) }}%{% else %}n/a{% endif %}</strong></div>
 </section>
+<div class="grid2">
 <section class="card">
   <h2>Spending by category</h2>
   <table class="bars">
@@ -29,6 +30,17 @@
     {% endfor %}
   </table>
 </section>
+<section class="card">
+  <h2>By month</h2>
+  <table>
+    <thead><tr><th>Month</th><th class="num">Income</th><th class="num">Spending</th><th class="num">Net</th></tr></thead>
+    <tbody>{% for m in months|reverse %}
+      <tr><td>{{ m.month }}{% if m.partial %} <span class="muted">(partial)</span>{% endif %}</td>
+      <td class="num">{{ m.income|eur }}</td><td class="num">{{ m.spending|eur }}</td><td class="num {{ 'neg' if m.net < 0 }}">{{ m.net|eur }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+</div>
 <section class="card" id="oneoffs">
   <h2>One-offs <small>{{ analysis.one_off_spending|eur }} spending{% if analysis.one_off_income %} · {{ analysis.one_off_income|eur }} income{% endif %}{% if view == "habits" %} · left out of the numbers above{% else %} · included above{% endif %}</small></h2>
   {% if one_offs %}
@@ -45,16 +57,7 @@
     <button class="link" type="button" data-oneoff="{{ r.txn_id }}" data-label="{{ r.tx.date }} · {{ r.label.merchant }} · {{ r.tx.amount|eur2 }}">Mark one-off</button></li>{% endfor %}</ul>
   {% endif %}
 </section>
-<section class="card">
-  <h2>By month</h2>
-  <table>
-    <thead><tr><th>Month</th><th class="num">Income</th><th class="num">Spending</th><th class="num">Net</th></tr></thead>
-    <tbody>{% for m in months|reverse %}
-      <tr><td>{{ m.month }}{% if m.partial %} <span class="muted">(partial)</span>{% endif %}</td>
-      <td class="num">{{ m.income|eur }}</td><td class="num">{{ m.spending|eur }}</td><td class="num {{ 'neg' if m.net < 0 }}">{{ m.net|eur }}</td></tr>
-    {% endfor %}</tbody>
-  </table>
-</section>
+
 {% endif %}
 {% endblock %}
 {% block dialogs %}{% if analysis %}{% include "_oneoff_dialog.html" %}{% endif %}{% endblock %}

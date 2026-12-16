@@ -93,7 +93,7 @@
     const sugg = el("div", "suggest");
     i.suggestions.forEach((c, n) => {
       const b = el("button", "btn small-btn"); b.type = "button";
-      b.append(el("span", "k", String(n + 1)), document.createTextNode(c));
+      b.append(el("span", "k", String(n + 1)), el("span", `dot g-${(data.groups || {})[c] || "admin"}`), document.createTextNode(c));
       b.addEventListener("click", () => accept(i, c));
       sugg.append(b);
     });

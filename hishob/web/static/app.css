@@ -9,6 +9,10 @@
   --border: oklch(97.02% 0 0 / 8%); --border-strong: oklch(97.02% 0 0 / 19%); --border-hover: oklch(97.02% 0 0 / 25%); --border-focus: oklch(97.02% 0 0 / 40%);
   --rim: oklch(97.02% 0 0 / 8%); --overlay-rim: oklch(97.02% 0 0 / 12%);
   --green: oklch(0.7496 0.1623 154.54); --red: oklch(0.7 0.18 24); --amber: oklch(0.7718 0.1633 69.71); --blue: oklch(0.7433 0.134 255.93);
+  /* chart colours: the dark steps of a validated categorical palette (adjacent CVD dE >= 10.7 on the card surface) */
+  --c-blue: #338ced; --c-orange: #e76624; --c-aqua: #00a888; --c-yellow: #d28e05; --c-magenta: #e24d8b; --c-violet: #9887ef;
+  --c-gray: oklch(0.6 0 0); --up: #53c556; --down: #eb6263;
+  --q1: #0f4a96; --q2: #1b64be; --q3: #257de0; --q4: #519ced; --q5: #84b9f3;   /* sequential blue, near-surface = least */
   --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --raised: inset 0 0 0 1px var(--rim);
@@ -76,7 +80,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .kpi { background: var(--bg3); box-shadow: var(--raised); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .kpi span { color: var(--fg-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
-.kpi strong { font: 500 24px/30px var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi strong { font: 600 26px/32px var(--sans); letter-spacing: -.02em; }
 
 /* tables as data lists: rows on a lighter band, 1px gaps, rounded ends */
 table { width: 100%; border-collapse: separate; border-spacing: 0 1px; font-size: 13px; }
@@ -197,3 +201,77 @@ dialog .actions { margin-top: 16px; justify-content: flex-end; flex-direction: r
   .frame { margin: 0 8px 8px; }
   .body .wrap { padding: 16px; }
 }
+
+/* ---------------------------------------------------------------- colour roles */
+.s-income { --c: var(--c-blue); } .s-spending { --c: var(--c-orange); } .s-invested { --c: var(--c-violet); } .s-savings { --c: var(--c-aqua); }
+.g-home { --c: var(--c-blue); } .g-food { --c: var(--c-orange); } .g-moving { --c: var(--c-aqua); } .g-life { --c: var(--c-yellow); }
+.g-people { --c: var(--c-magenta); } .g-admin { --c: var(--c-violet); } .g-none { --c: var(--c-gray); }
+.ico { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; flex: none; color: var(--c, var(--fg-muted));
+       background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--fg)) 22%, transparent); }
+.ico svg.i { width: 16px; height: 16px; }
+.ico.sm { width: 24px; height: 24px; border-radius: 7px; } .ico.sm svg.i { width: 14px; height: 14px; }
+h2 .ico { vertical-align: -6px; margin-right: 6px; }
+.card > h2:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
+.card > h2:first-child .ico { margin-right: 6px; vertical-align: 0; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.sw.dash { background: none; border-top: 1.5px dashed var(--fg-muted); height: 0; width: 14px; border-radius: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--fg-muted); margin: 0 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.pos { color: var(--fg); }
+.nav.on svg { color: var(--c-blue); }
+.logo { background: linear-gradient(135deg, var(--c-blue), var(--c-violet)); color: #fff; }
+
+/* KPI tiles */
+.kpi { gap: 10px; }
+.kpi-top { display: flex; align-items: center; gap: 10px; color: var(--fg-muted); font-size: 13px; font-weight: 500; }
+.kpi-top span { color: var(--fg-muted); font-size: 13px; }
+.kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.delta { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 7px; font: 500 11.5px/16px var(--sans); white-space: nowrap;
+         background: var(--fill); color: var(--fg-muted); }
+.delta.up { background: color-mix(in oklab, var(--up) 16%, transparent); color: var(--up); }
+.delta.down { background: color-mix(in oklab, var(--down) 16%, transparent); color: var(--down); }
+.spark { width: 96px; height: 28px; flex: none; overflow: visible; }
+.spark polyline { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+/* charts */
+.grid2.wide { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+.stack { display: flex; flex-direction: column; gap: 12px; } .stack > .card { margin: 0; }
+.grid2 { margin-bottom: 12px; } .grid2 > .card { margin: 0; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .axis { stroke: var(--border-strong); stroke-width: 1; }
+.chart .tick, .cal .tick { fill: var(--fg-subtle); font: 11px var(--sans); }
+.chart .f-income { fill: var(--c-blue); } .chart .f-spending { fill: var(--c-orange); }
+.chart .col .hit { fill: transparent; } .chart .col:hover .hit { fill: var(--fill); }
+.chart .col.partial path { opacity: .55; }
+.chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ref { fill: none; stroke: var(--fg-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .end { fill: var(--c); stroke: var(--bg3); stroke-width: 2; }
+.pace-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; }
+.pace-head strong { font-size: 20px; font-weight: 500; }
+svg.seg { width: 100%; height: 14px; display: block; margin: 4px 0 10px; }
+.seg rect { fill: var(--c); } .seg rect:hover { opacity: .85; }
+.seglegend { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; }
+.seglegend li { display: inline-flex; align-items: center; gap: 6px; }
+.bars.cats th a { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.bars.cats th a span { overflow: hidden; text-overflow: ellipsis; }
+h1 .ico { align-self: center; }
+.bars.cats th .ico { width: 26px; height: 26px; border-radius: 8px; } .bars.cats th .ico svg.i { width: 14px; height: 14px; }
+.bars.cats rect { fill: var(--c); }
+.bars.cats tr:hover rect { fill: var(--c); opacity: .85; }
+svg.cal { width: 100%; height: auto; display: block; }
+.cal rect.l0, .cell.l0 { fill: var(--fill); background: var(--fill); }
+.l1 { fill: var(--q1); background: var(--q1); } .l2 { fill: var(--q2); background: var(--q2); } .l3 { fill: var(--q3); background: var(--q3); }
+.l4 { fill: var(--q4); background: var(--q4); } .l5 { fill: var(--q5); background: var(--q5); }
+.cal rect:hover { stroke: var(--fg); stroke-width: 1.5; }
+.legend.scale { gap: 4px; align-items: center; margin-top: 10px; } .legend.scale span { margin: 0 4px; }
+.cell { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+
+/* lists with icon tiles (merchants, fixed costs) */
+.plist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1px; }
+.plist li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--row); }
+.plist li:first-child { border-radius: 10px 10px 0 0; } .plist li:last-child { border-radius: 0 0 10px 10px; } .plist li:only-child { border-radius: 10px; }
+.plist .grow { flex: 1; display: flex; flex-direction: column; }
+.plist .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox .suggest .dot { width: 7px; height: 7px; background: var(--c); margin-right: 6px; }

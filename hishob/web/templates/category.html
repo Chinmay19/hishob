@@ -2,7 +2,7 @@
 {% block title %}{{ category_name }} · hishob{% endblock %}
 {% block main %}
 <p class="crumb"><a href="/">Dashboard</a> / Categories</p>
-<h1>{{ category_name }} <small>{{ count }} transaction{{ "" if count == 1 else "s" }} · {{ total|eur2 }}</small></h1>
+<h1><span class="ico g-{{ group_of(category_name) }}" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="{{ icon_of(category_name) }}"/></svg></span>{{ category_name }} <small>{{ count }} transaction{{ "" if count == 1 else "s" }} · {{ total|eur2 }}</small></h1>
 <form class="filters card" method="get">
   <label>Month
     <select name="month"><option value="">All</option>{% for m in months %}<option value="{{ m }}" {{ "selected" if m == f.month }}>{{ m }}</option>{% endfor %}</select></label>

@@ -33,6 +33,7 @@ from ..core.life import Life, LifeError
 from ..parsers import load_directory
 from ..reclassify import labelled_rows, labelled_transactions, reclassify
 from ..store import Store, WrongKeyError
+from . import widgets as viz
 
 HERE = Path(__file__).parent
 LOOPBACK = {"127.0.0.1", "localhost", "[::1]"}
@@ -108,6 +109,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["eur"] = eur
     templates.env.filters["eur2"] = eur2
+    templates.env.globals.update(group_of=viz.group_of, icon_of=viz.icon_of, icons=viz.ICONS)
     token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
 
     def settings() -> Settings | None:
@@ -168,7 +170,13 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                        once.suggest(rows, recurring, s.one_off_min if s else once.MIN_AMOUNT, s.one_off_factor if s else once.FACTOR)][:10]
         top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
+        habits = view == HABITS
+        top_merchants = [(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in a.top_merchants[:6]]
+        fixed_rows = [(r, viz.group_of(r.category), viz.icon_of(r.category)) for r in a.recurring[:8]]
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
+                    kpis=viz.kpis(a, eur), cash=viz.cashflow(a, eur), segments=viz.where(a), pace=viz.pace(rows, a, habits),
+                    cal=viz.calendar(rows, a, eur, habits), merchants=top_merchants, fixed=fixed_rows,
+                    fixed_total=sum((r.monthly for r in a.recurring), Decimal(0)),
                     one_offs=one_offs, suggestions=suggestions, notes=notes, events=sorted(set(names.values()), key=str.casefold),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
@@ -187,6 +195,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         return {
             "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
             "share": round(ib.share * 100, 1), "categories": categories,
+            "groups": {c: viz.group_of(c) for c in categories},
             "items": [{"key": i.key, "kind": i.kind, "merchant": i.merchant, "count": i.count, "total": eur2(i.total),
                        "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
                        "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],

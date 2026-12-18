@@ -30,6 +30,30 @@
       amount: num(g("amount")), tolerance_pct: Number(g("tolerance_pct") || 10), day_from: int(g("day_from")), day_to: int(g("day_to")),
       account: g("account")});
   });
+  // what each type of item means, in words: the form used to ask for a bare "Name"
+  const TYPES = {
+    income: {hint: "Your salary or another regular income. Name who pays you, e.g. your employer, not yourself.",
+             name: "Who pays you", eg: "e.g. Acme BV", cat: "e.g. Salary", kind: "income", list: "payers"},
+    transfer: {hint: "Money you move to savings or between your own accounts: it is not spending.",
+               name: "What it is", eg: "e.g. Savings top-up", cat: "e.g. Savings", kind: "transfer", list: "payees"},
+    person: {hint: "Someone you pay regularly. They are added to your people, so trips and shared costs can name them.",
+             name: "Who you pay", eg: "e.g. Landlord", cat: "e.g. Rent", kind: "spending", list: "payees"},
+  };
+  const item = document.getElementById("additem");
+  function retype() {
+    const t = TYPES[item.elements.type.value];
+    document.getElementById("itemhint").textContent = t.hint;
+    document.getElementById("namelabel").textContent = t.name;
+    item.elements.name.placeholder = t.eg;
+    item.elements.category.placeholder = t.cat;
+    item.elements.kind.value = t.kind;
+    document.getElementById("itempattern").setAttribute("list", t.list);
+  }
+  item.elements.type.addEventListener("change", retype);
+  retype();
+  document.getElementById("itempattern").addEventListener("change", (ev) => {     // picked a bank name: a good first guess for the name
+    if (!item.elements.name.value.trim()) item.elements.name.value = ev.target.value;
+  });
   document.getElementById("target").addEventListener("submit", (ev) => {
     ev.preventDefault();
     run("/profile/target", {amount: num(String(new FormData(ev.target).get("amount") || ""))});

@@ -23,17 +23,21 @@
 
 <section class="card">
   <h2>Add an item</h2>
-  <form id="additem" class="profileform">
-    <label>Type <select name="type">
-      <option value="income">Income source</option><option value="transfer">Recurring transfer</option><option value="person">Person you pay</option>
+  <form id="additem" class="profileform" autocomplete="off">
+    <label>What is it? <select name="type" id="itemtype">
+      <option value="income">Money you receive (salary, rent, benefits)</option>
+      <option value="transfer">Money you move (savings, your own accounts)</option>
+      <option value="person">Someone you pay regularly (landlord, cleaner)</option>
     </select></label>
-    <label>Name <input name="name" type="text" maxlength="80" required></label>
-    <label>Matches text <input name="pattern" type="text" maxlength="80" minlength="3" required placeholder="part of the name or description"></label>
-    <label>Category <input name="category" type="text" maxlength="80" list="cats" required></label>
+    <p class="hint small muted" id="itemhint" aria-live="polite">Your salary or another regular income. Name who pays you, e.g. your employer, not yourself.</p>
+    <label>Text on the bank line <input name="pattern" id="itempattern" type="text" maxlength="80" minlength="3" required list="payers"
+      placeholder="pick or type" autocomplete="off"></label>
+    <label><span id="namelabel">Who pays you</span> <input name="name" type="text" maxlength="80" required placeholder="e.g. Acme BV" autocomplete="off"></label>
+    <label>Category <input name="category" type="text" maxlength="80" list="cats" required placeholder="e.g. Salary" autocomplete="off"></label>
     <label>Counts as <select name="kind">
       <option value="income">income</option><option value="spending">spending</option><option value="transfer">transfer</option><option value="investment">investment</option>
     </select></label>
-    <label>Expected amount € <input name="amount" type="text" inputmode="decimal" placeholder="optional"></label>
+    <label>Expected amount € <input name="amount" type="text" inputmode="decimal" placeholder="optional" autocomplete="off"></label>
     <label>Tolerance % <input name="tolerance_pct" type="number" min="0" max="100" value="10"></label>
     <label>From day <input name="day_from" type="number" min="1" max="31" placeholder="any"></label>
     <label>To day <input name="day_to" type="number" min="1" max="31" placeholder="any"></label>
@@ -41,7 +45,10 @@
     <div class="actions"><button class="btn" type="submit">Add and relabel</button></div>
   </form>
   <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
-  <p class="muted small">Days may wrap over the month end (28 to 3). Income needs "Counts as: income"; everything else is money going out.</p>
+  <datalist id="payers">{% for c in payers %}<option value="{{ c }}">{% endfor %}</datalist>
+  <datalist id="payees">{% for c in payees %}<option value="{{ c }}">{% endfor %}</datalist>
+  <p class="muted small">"Text on the bank line" is matched against the name and description your bank shows; the list offers names from your own transactions.
+    Days may wrap over the month end (28 to 3).</p>
 </section>
 
 <section class="card" id="splits">

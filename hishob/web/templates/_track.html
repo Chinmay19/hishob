@@ -2,7 +2,7 @@
 {% macro track_button(i, t, info, text, oneoff=none) -%}
 <button class="link" type="button" data-track="{{ i }}" data-dir="{{ 'in' if t.amount > 0 else 'out' }}" data-paid="{{ t.amount|abs }}"
   data-oneoff="{{ 1 if (t.one_off if oneoff is none else oneoff) else 0 }}" data-share="{{ t.share if t.share is not none else '' }}" data-repayment="{{ 1 if t.repayment else 0 }}"
-  data-event="{{ info[0] }}" data-note="{{ info[1] }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">{{ text }}</button>
+  data-category="{{ t.category }}" data-split="{{ 1 if t.parts else 0 }}" data-event="{{ info[0] }}" data-note="{{ info[1] }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">{{ text }}</button>
 {%- endmacro %}
 
 {% macro track_tags(t, info) -%}
@@ -12,14 +12,17 @@
 {% if t.one_off %}<span class="tag plain">one-off</span>{% endif %}
 {%- endmacro %}
 
-{% macro track_dialog(events) %}
+{% macro track_dialog(events, categories=()) %}
 <dialog id="track" aria-labelledby="tracktitle">
   <form method="dialog" id="trackform">
-    <h2 id="tracktitle">Event, sharing and one-off</h2>
+    <h2 id="tracktitle">Event, category and sharing</h2>
     <p id="trwhat" class="muted"></p>
     <label>Event <span class="muted">(optional, e.g. a trip; it changes no number by itself)</span>
       <input id="trevent" type="text" maxlength="80" list="eventnames" placeholder="Lisbon trip"></label>
     <datalist id="eventnames">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist>
+    <label id="trcatwrap">Category <span class="muted">(pick one or type a new one; changes only this transaction)</span>
+      <input id="trcat" type="text" maxlength="80" list="trcats" autocomplete="off"></label>
+    <datalist id="trcats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
     <fieldset id="trshare">
       <legend>Your share</legend>
       <label><input type="radio" name="trmode" value="all" checked> All mine</label>
@@ -29,12 +32,12 @@
         <input id="tramount" class="short" type="text" inputmode="decimal" placeholder="0.00" aria-label="Your share in euros"></label>
       <p class="small muted" id="trsum" aria-live="polite"></p>
     </fieldset>
-    <fieldset>
-      <legend>Counts as</legend>
-      <label id="trrepaywrap"><input type="checkbox" id="trrepay"> Someone paying me back <span class="muted">(settles what you are owed; never income)</span></label>
-      <label><input type="checkbox" id="troneoff"> One-off <span class="muted">(left out of Habits: averages, charts, savings rate)</span></label>
-    </fieldset>
+    <label id="trrepaywrap" class="check"><input type="checkbox" id="trrepay"> Someone paying me back <span class="muted">(settles what you are owed; never income)</span></label>
     <label>Note <span class="muted">(optional)</span> <input id="trnote" type="text" maxlength="200"></label>
+    <details id="trmore" class="trmore"><summary>Rare, unusual payment?</summary>
+      <label class="check"><input type="checkbox" id="troneoff"> One-off <span class="muted">(left out of Habits: averages, charts, savings rate).
+        Trips you take every year are not one-offs.</span></label>
+    </details>
     <p class="err" id="trerr" role="alert"></p>
     <div class="actions"><button class="btn" id="trsave" type="button">Save</button>
       <button class="btn ghost" value="cancel" type="submit">Cancel</button></div>

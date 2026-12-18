@@ -8,6 +8,7 @@ from __future__ import annotations
 import hmac
 import secrets
 import tempfile
+from collections import Counter
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -85,6 +86,7 @@ class TrackIn(BaseModel):
     people: int = Field(0, ge=0, le=1000)
     share_amount: Decimal | None = Field(None, ge=0, le=10_000_000)
     repayment: bool = False
+    category: str = Field("", max_length=200)          # optional: move these transactions to this category too ("only this")
 
 
 class ProfileIn(BaseModel):
@@ -186,6 +188,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             rows = labelled_rows(store, classifier(s, store))
             files = store.files()
             notes = store.annotations()
+            cats = sorted(fixes.category_kinds(store), key=str.casefold)
         if not rows:
             return page(request, "dashboard.html", analysis=None, unlabelled=0)
         unlabelled = sum(1 for r in rows if not r.stored)
@@ -211,7 +214,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                     fixed_total=sum((r.monthly for r in a.recurring), Decimal(0)),
                     one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),
                     track={i: (ev_of.get(i, ""), notes[i].note if i in notes else "") for i in set(notes) | set(ev_of)},
-                    trips=trips[:6], trips_year=_year_cost(trips, a.end.year), owed=evs.owed_overall(rows),
+                    categories=cats, trips=trips[:6], trips_year=_year_cost(trips, a.end.year), owed=evs.owed_overall(rows),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
     @app.get("/inbox")
@@ -276,7 +279,13 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                     splits=[(rule, _split_matches(rule, rows, manual)) for rule in split_rules],
                     target=target, investing=prof.investing_by_month(rows, target),
                     running=bool(rows) and max(r.tx.date for r in rows).strftime("%Y-%m") == date.today().strftime("%Y-%m"), categories=sorted(categories, key=str.casefold),
-                    accounts=sorted({r.tx.account for r in rows if r.tx.account}))
+                    accounts=sorted({r.tx.account for r in rows if r.tx.account}),
+                    payers=_names_seen(rows, incoming=True), payees=_names_seen(rows, incoming=False))
+
+    def _names_seen(rows, *, incoming: bool, n: int = 60) -> list[str]:
+        """Counterparty names as the bank writes them, most frequent first: what "Text on the bank line" can pick from."""
+        seen = Counter(r.tx.counterparty_name.strip() for r in rows if (r.tx.amount > 0) == incoming and r.tx.counterparty_name.strip())
+        return [name for name, _ in seen.most_common(n)]
 
     def _split_matches(rule, rows, manual, n: int = 6):
         """The latest payments a split rule matches: (row, pieces or None, problem, set by hand)."""
@@ -401,17 +410,39 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
 
     @app.post("/track")
     def track(body: TrackIn):
+        s, moved = settings(), []
         try:
             with Store(db_path) as store, Life(life_path) as life:
-                evs.track(store, life, body.txn_ids, event=body.event, one_off=body.one_off, note=body.note,
-                          share=evs.Share(body.share, body.people, body.share_amount), repayment=body.repayment)
-        except (evs.TrackError, LifeError) as e:
+                make = lambda extra: classifier(s, store, extra)           # noqa: E731
+                applied = _recategorise(store, make, body.txn_ids, body.category)
+                try:
+                    evs.track(store, life, body.txn_ids, event=body.event, one_off=body.one_off, note=body.note,
+                              share=evs.Share(body.share, body.people, body.share_amount), repayment=body.repayment)
+                except Exception:
+                    if applied:
+                        fixes.undo(store, make, applied)              # all or nothing
+                    raise
+                moved = applied.lines if applied else []
+        except (evs.TrackError, LifeError, fixes.CorrectionError) as e:
             raise HTTPException(422, str(e)) from None
         n = len(body.txn_ids)
         what = [w for w, on in (("one-off", body.one_off), ("shared", body.share != "all"), ("a repayment", body.repayment)) if on]
         return {"lines": [f"{n} transaction{'s' if n != 1 else ''} saved"
                           + (f" as {', '.join(what)}" if what else "")
-                          + (f" in {body.event.strip()}" if body.event.strip() else "") + "."]}
+                          + (f" in {body.event.strip()}" if body.event.strip() else "") + "."] + moved}
+
+    def _recategorise(store: Store, make, txn_ids: list[int], category: str):
+        """The dialog's category: move the transactions not already in it, as "only this" would. None if nothing moves."""
+        if not category.strip():
+            return None
+        labels, by_id = store.labels(), dict(store.load_with_ids())
+        want = fixes.clean_category(category).casefold()
+        ids = [i for i in txn_ids if i in by_id and not (i in labels and labels[i].label.category.casefold() == want)]
+        if not ids:
+            return None
+        if any(by_id[i].amount > 0 for i in ids) and any(by_id[i].amount < 0 for i in ids):
+            raise fixes.CorrectionError("Money in and money out cannot share a new category; change them separately.")
+        return fixes.apply(store, make, fixes.Correction("this", category, ids, new_kind="income" if by_id[ids[0]].amount > 0 else "spending"))
 
     @app.get("/events")
     def events_page(request: Request):
@@ -432,8 +463,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.txn_id in ids]
             notes = store.annotations()
+            cats = sorted(fixes.category_kinds(store), key=str.casefold)
         rows.sort(key=lambda r: (r.tx.date, r.txn_id))
-        return page(request, "event.html", event=ev, rows=rows, money=evs.money(rows), events=names,
+        return page(request, "event.html", event=ev, rows=rows, money=evs.money(rows), events=names, categories=cats,
                     track={r.txn_id: (ev.name, notes[r.txn_id].note if r.txn_id in notes else "") for r in rows})
 
     @app.get("/category/{name:path}")

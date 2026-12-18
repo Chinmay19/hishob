@@ -153,5 +153,5 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block dialogs %}{% if analysis %}{{ track_dialog(events) }}{% endif %}{% endblock %}
+{% block dialogs %}{% if analysis %}{{ track_dialog(events, categories) }}{% endif %}{% endblock %}
 {% block scripts %}<script src="/static/track.js"></script>{% endblock %}

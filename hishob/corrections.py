@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .accounts import AccountRegistry
 from .classify import VALID_KINDS, Classifier, Rule, _compile
@@ -61,6 +62,7 @@ class Correction:
 class Preview:
     count: int
     rows: list[dict] = field(default_factory=list)
+    total: Decimal = Decimal(0)        # signed sum over every transaction that would change, not just the rows shown
 
 
 @dataclass
@@ -127,14 +129,16 @@ def preview(store: Store, make_classifier, c: Correction) -> Preview:
     if match is None:
         labels = store.labels()
         rows = [_row(tx, labels.get(i), category) for i, tx in chosen]
-        return Preview(len(rows), rows[:PREVIEW_ROWS])
+        return Preview(len(rows), rows[:PREVIEW_ROWS], sum((tx.amount for _, tx in chosen), Decimal(0)))
     labels = store.labels()
     merchant = chosen[0][1].merchant or ""
     result = reclassify(_unlocked(store, [i for i, _ in chosen], labels), make_classifier([_candidate(match, category, kind, merchant)]), dry_run=True)
     hits = [ch for ch in result.changes if ch.new.reason == f"rule:{NEW_REF}"
             and (ch.old is None or (ch.old.category, ch.old.kind) != (ch.new.category, ch.new.kind))]       # only real moves
-    rows = [{"date": str(ch.date), "merchant": ch.merchant, "from": ch.old.category if ch.old else "(no label)", "to": category} for ch in hits]
-    return Preview(len(hits), rows[:PREVIEW_ROWS])
+    amount = {i: tx.amount for i, tx in store.load_with_ids()}
+    rows = [{"date": str(ch.date), "merchant": ch.merchant, "amount": amount[ch.txn_id],
+             "from": ch.old.category if ch.old else "(no label)", "to": category} for ch in hits]
+    return Preview(len(hits), rows[:PREVIEW_ROWS], sum((amount[ch.txn_id] for ch in hits), Decimal(0)))
 
 
 class _unlocked:
@@ -154,7 +158,7 @@ class _unlocked:
 
 
 def _row(tx, stored: StoredLabel | None, category: str) -> dict:
-    return {"date": str(tx.date), "merchant": stored.label.merchant if stored else tx.merchant,
+    return {"date": str(tx.date), "merchant": stored.label.merchant if stored else tx.merchant, "amount": tx.amount,
             "from": stored.label.category if stored else "(no label)", "to": category}
 
 

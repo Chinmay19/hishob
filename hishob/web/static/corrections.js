@@ -34,9 +34,29 @@
       const out = await post("/corrections/preview", body);
       $("fixapply").disabled = out.count === 0;
       const head = document.createElement("strong");
-      head.textContent = out.count === 0 ? "Nothing would change." : `Will change ${out.count} transaction${out.count === 1 ? "" : "s"}${out.rows.length < out.count ? " (first " + out.rows.length + " shown)" : ""}:`;
+      head.className = "pv-head";
+      if (out.count === 0) head.textContent = "Nothing would change.";
+      else {
+        const what = document.createElement("span");
+        what.textContent = `Will change ${out.count} transaction${out.count === 1 ? "" : "s"}${out.rows.length < out.count ? " (first " + out.rows.length + " shown)" : ""}`;
+        const total = document.createElement("span");     // over every row that would change, not only the ones shown
+        const sum = document.createElement("span");
+        sum.className = "num";
+        sum.textContent = out.total;
+        total.append("Total ", sum);
+        head.append(what, total);
+      }
       const ul = document.createElement("ul");
-      for (const r of out.rows) { const li = document.createElement("li"); li.textContent = `${r.date}  ${r.merchant}: ${r.from} → ${r.to}`; ul.append(li); }
+      for (const r of out.rows) {
+        const li = document.createElement("li");
+        const text = document.createElement("span");
+        text.textContent = `${r.date}  ${r.merchant}: ${r.from} → ${r.to}`;
+        const amt = document.createElement("span");
+        amt.className = "num";
+        amt.textContent = r.amount;
+        li.append(text, amt);
+        ul.append(li);
+      }
       p.append(head, ul);
     } catch (e) { $("fixapply").disabled = true; say($("fixerr"), e.message); }
   }

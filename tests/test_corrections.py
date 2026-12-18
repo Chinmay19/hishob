@@ -60,6 +60,9 @@ def test_merchant_scope_adds_a_rule_and_moves_every_transaction_of_that_counterp
     assert len(ids) > 2
     p = preview(s, make, Correction("merchant", "Weekly shop", [ids[0]]))
     assert p.count == len(ids) and p.rows and p.rows[0]["to"] == "Weekly shop"
+    amounts = {i: tx.amount for i, tx in s.load_with_ids()}
+    assert p.total == sum(amounts[i] for i in ids)                       # the total covers every row, not only those shown
+    assert all("amount" in r for r in p.rows)
     assert all(cat_of(s, i) == "Groceries" for i in ids)                 # a preview saves nothing
     assert s.user_rules() == []
 

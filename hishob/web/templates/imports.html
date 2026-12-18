@@ -23,7 +23,7 @@
   <p><strong>{{ "{:,}".format(total) }}</strong> transactions, {{ first }} to {{ last }}. <a href="/">See the dashboard</a>.</p>
   <table>
     <thead><tr><th>File</th><th>Source</th><th class="num">Rows</th></tr></thead>
-    <tbody>{% for f in files %}<tr><td>{{ f.name }}</td><td>{{ f.source }}</td><td class="num">{{ f.rows }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for f in files %}<tr><td>{{ f.name }}</td><td><span class="tag plain">{{ f.source }}</span></td><td class="num">{{ f.rows }}</td></tr>{% endfor %}</tbody>
   </table>
   {% else %}<p class="muted">Nothing imported yet.</p>{% endif %}
 </section>

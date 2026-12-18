@@ -81,3 +81,12 @@ def test_a_split_transfer_is_not_recategorised_from_the_dialog(web):
     assert client.post("/track", json={"txn_ids": [i], "category": "Elsewhere"}, headers=h).status_code == 422
     with Store(db) as s:
         assert s.labels()[i].label.category == old
+
+
+def test_a_rule_that_cannot_split_the_payment_does_not_block_a_category_change(web):
+    client, h, db = web
+    parts = [{"name": "Big", "kind": "spending", "category": "Eating out", "unit": "eur", "value": "500"},
+             {"name": "Rest", "kind": "spending", "category": "Other", "unit": "rest"}]
+    assert client.post("/splits", json={"name": "Too big", "pattern": "cafe example", "parts": parts}, headers=h).status_code == 200
+    i, _ = _row(db, out=True)
+    assert client.post("/track", json={"txn_ids": [i], "category": "Elsewhere"}, headers=h).status_code == 200

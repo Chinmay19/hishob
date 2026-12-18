@@ -423,6 +423,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                         fixes.undo(store, make, applied)              # all or nothing
                     raise
                 moved = applied.lines if applied else []
+            if applied:
+                app.state.last = None                     # an older undo could now overwrite this label
         except (evs.TrackError, LifeError, fixes.CorrectionError) as e:
             raise HTTPException(422, str(e)) from None
         n = len(body.txn_ids)
@@ -441,7 +443,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         if not ids:
             return None
         rules, manual = store.split_rules(), store.manual_splits()
-        if any(i in manual or any(r.matches(by_id[i]) for r in rules) for i in ids):
+        if any(spl.pieces_for(by_id[i], i, rules, manual)[0] for i in ids):              # only payments that really split
             raise fixes.CorrectionError("A split transfer's parts carry the categories; change them on the Profile page.")
         if any(by_id[i].amount > 0 for i in ids) and any(by_id[i].amount < 0 for i in ids):
             raise fixes.CorrectionError("Money in and money out cannot share a new category; change them separately.")

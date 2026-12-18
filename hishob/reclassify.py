@@ -106,7 +106,9 @@ def labelled_rows(store: Store, classifier: Classifier, date_from: date | None =
     notes = store.annotations()
     rows: list[LabelledRow] = []
     for txn_id, tx in store.load_with_ids(date_from, date_to):
-        tx.one_off = notes.get(txn_id, (False, ""))[0]
+        note = notes.get(txn_id)
+        if note:
+            tx.one_off, tx.share, tx.repayment = note.one_off, note.share, note.repayment
         sl = stored.get(txn_id)
         if sl:
             tx.kind, tx.category, tx.merchant = sl.label.kind, sl.label.category, sl.label.merchant

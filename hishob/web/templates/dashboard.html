@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_track.html" import track_button, track_tags, track_dialog %}
 {% block title %}Dashboard · hishob{% endblock %}
 {% macro ico(path, cls="", size="") -%}
 <span class="ico {{ cls }} {{ size }}" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="{{ path }}"/></svg></span>
@@ -124,6 +125,16 @@
   </section>
 </div>
 
+<section class="card" id="trips">
+  <h2>{{ ico(icons.plane, "s-income", "sm") }} Trips &amp; events <small>{% if trips %}{{ trips_year|eur }} cost you in {{ analysis.end.year }}{% endif %}{% if owed.still_owed > 0 %} · <a href="/events">{{ owed.still_owed|eur2 }} owed to you</a>{% endif %}</small></h2>
+  {% if trips %}
+  <ul class="plist">{% for e, m, n in trips %}<li>{{ ico(icons.plane, "g-moving") }}<span class="grow"><span class="nm"><a href="/events/{{ e.id }}">{{ e.name }}</a></span>
+    <span class="small muted">{{ m.first }}{% if m.last != m.first %} to {{ m.last }}{% endif %} · {{ n }} transaction{{ "" if n == 1 else "s" }}{% if m.owed %} · you paid {{ m.paid|eur }}{% endif %}</span></span>
+    {% if m.still_owed > 0 %}<span class="tag shared">{{ m.still_owed|eur }} owed</span>{% endif %}<span class="num">{{ m.yours|eur }}</span></li>{% endfor %}</ul>
+  <p class="small muted">What each cost you: your share of shared payments. It counts in your normal spending, in the month it happened.</p>
+  {% else %}<p class="muted">No events yet. Use <strong>Event &amp; sharing</strong> on any transaction to group a trip and split costs with friends.</p>{% endif %}
+</section>
+
 <section class="card" id="oneoffs">
   <h2>{{ ico(icons.flag, "s-savings", "sm") }} One-offs <small>{{ analysis.one_off_spending|eur }} spending{% if analysis.one_off_income %} · {{ analysis.one_off_income|eur }} income{% endif %}{% if view == "habits" %} · left out of the numbers above{% else %} · included above{% endif %}</small></h2>
   {% if one_offs %}
@@ -131,16 +142,16 @@
     <thead><tr><th>Date</th><th>Merchant</th><th>Event</th><th class="num">Amount</th><th></th></tr></thead>
     <tbody>{% for i, t, ev in one_offs %}<tr><td class="nowrap">{{ t.date }}</td><td>{{ t.merchant }}<div class="muted small">{{ t.category }}</div></td><td>{% if ev %}<span class="tag">{{ ev }}</span>{% endif %}</td>
       <td class="num {{ 'neg' if t.amount < 0 }}">{{ t.amount|eur2 }}</td>
-      <td><button class="link" type="button" data-oneoff="{{ i }}" data-flagged="1" data-event="{{ ev }}" data-note="{{ notes.get(i, (False, ''))[1] }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">Edit</button></td></tr>{% endfor %}</tbody>
+      <td>{{ track_button(i, t, track.get(i, ("", "")), "Edit") }}</td></tr>{% endfor %}</tbody>
   </table>
   {% else %}<p class="muted">Nothing is marked one-off. Big, rare transactions (a laptop, a flight, a gift) distort averages: mark them so Habits shows what is normal.</p>{% endif %}
   {% if suggestions %}
   <h3>Possible one-offs</h3>
   <ul class="results">{% for r, why in suggestions %}<li>{{ r.tx.date }} · <strong>{{ r.label.merchant }}</strong> · {{ r.tx.amount|eur2 }} <span class="muted small">{{ why }}</span>
-    <button class="link" type="button" data-oneoff="{{ r.txn_id }}" data-label="{{ r.tx.date }} · {{ r.label.merchant }} · {{ r.tx.amount|eur2 }}">Mark one-off</button></li>{% endfor %}</ul>
+    {{ track_button(r.txn_id, r.tx, track.get(r.txn_id, ("", "")), "Mark one-off…", true) }}</li>{% endfor %}</ul>
   {% endif %}
 </section>
 {% endif %}
 {% endblock %}
-{% block dialogs %}{% if analysis %}{% include "_oneoff_dialog.html" %}{% endif %}{% endblock %}
-{% block scripts %}<script src="/static/oneoffs.js"></script>{% endblock %}
+{% block dialogs %}{% if analysis %}{{ track_dialog(events) }}{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/track.js"></script>{% endblock %}

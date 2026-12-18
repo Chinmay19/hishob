@@ -70,6 +70,15 @@ class WrongKeyError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Annotation:
+    """How a transaction counts, beyond its category (B3, G3)."""
+    one_off: bool = False            # left out of the Habits view
+    note: str = ""
+    share: Decimal | None = None     # money out: the part that is yours; the rest is owed to you. None = all yours
+    repayment: bool = False          # money in: someone paying you back; never income
+
+
+@dataclass(frozen=True)
 class StoredLabel:
     label: Label
     locked: bool
@@ -297,18 +306,24 @@ class Store:
                 "reason=excluded.reason, confidence=excluded.confidence, locked=excluded.locked, updated_at=excluded.updated_at",
                 (txn_id, lab.kind, lab.category, lab.merchant, lab.reason, lab.confidence, int(prev.locked), now))
 
-    # ------------------------------------------------------------ annotations (B3)
-    def annotations(self) -> dict[int, tuple[bool, str]]:
-        """txn id -> (one-off, note), for annotated transactions only."""
-        return {r["txn_id"]: (bool(r["one_off"]), r["note"]) for r in self.conn.execute("SELECT * FROM annotations")}
+    # ------------------------------------------------------------ annotations (B3, G3)
+    def annotations(self) -> dict[int, "Annotation"]:
+        """txn id -> how it counts, for annotated transactions only."""
+        return {r["txn_id"]: Annotation(bool(r["one_off"]), r["note"],
+                                        None if r["share_cents"] is None else from_cents(r["share_cents"]), bool(r["repayment"]))
+                for r in self.conn.execute("SELECT * FROM annotations")}
 
-    def set_one_off(self, txn_ids: list[int], one_off: bool, note: str = "") -> None:
+    def set_annotations(self, items: dict[int, "Annotation"]) -> None:
+        """Replace the annotation of each transaction (one transaction for all). A row that says nothing is removed."""
         with self.conn:
             self.conn.executemany(
-                "INSERT INTO annotations(txn_id, one_off, note) VALUES (?,?,?) "
-                "ON CONFLICT(txn_id) DO UPDATE SET one_off = excluded.one_off, note = excluded.note",
-                [(i, int(one_off), note) for i in txn_ids])
-            self.conn.execute("DELETE FROM annotations WHERE one_off = 0 AND event = '' AND note = ''")
+                "INSERT INTO annotations(txn_id, one_off, note, share_cents, repayment) VALUES (?,?,?,?,?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET one_off = excluded.one_off, note = excluded.note, "
+                "share_cents = excluded.share_cents, repayment = excluded.repayment",
+                [(i, int(a.one_off), a.note, None if a.share is None else to_cents(a.share), int(a.repayment))
+                 for i, a in items.items()])
+            self.conn.execute("DELETE FROM annotations WHERE one_off = 0 AND event = '' AND note = '' "
+                              "AND share_cents IS NULL AND repayment = 0")
 
     # ------------------------------------------------------------ context profile (B4)
     def profile_items(self) -> list:

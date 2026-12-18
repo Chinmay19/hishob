@@ -94,9 +94,9 @@ def build(rows: list[LabelledRow]) -> Inbox:
     groups: dict[str, list[LabelledRow]] = defaultdict(list)
     spending = Decimal(0)
     for r in rows:
-        if r.label.kind == SPENDING:
-            spending -= r.tx.amount
-        what = _needs_attention(r)
+        if r.label.kind == SPENDING and not r.tx.repayment:
+            spending -= r.tx.counted
+        what = None if r.tx.repayment else _needs_attention(r)       # a repayment is explained: not unclear income
         if what:
             name = r.tx.counterparty_name.strip()
             groups[f"{what}|cp:{name}" if name else f"{what}|m:{r.label.merchant}"].append(r)

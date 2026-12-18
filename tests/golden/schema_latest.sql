@@ -11,7 +11,7 @@ CREATE TABLE annotations(
     one_off INTEGER NOT NULL DEFAULT 0 CHECK (one_off IN (0, 1)),
     event   TEXT NOT NULL DEFAULT '',
     note    TEXT NOT NULL DEFAULT ''
-);
+, share_cents INTEGER CHECK (share_cents IS NULL OR share_cents >= 0), repayment INTEGER NOT NULL DEFAULT 0 CHECK (repayment IN (0, 1)));
 CREATE TABLE imports(
     id          INTEGER PRIMARY KEY,
     filename    TEXT NOT NULL,

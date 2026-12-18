@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Events · hishob{% endblock %}
 {% block main %}
-<h1>Events</h1>
+<h1>Events {% if overall.still_owed > 0 %}<small>{{ overall.still_owed|eur2 }} owed to you</small>{% endif %}</h1>
 <section class="card">
   {% if events %}
-  <table><thead><tr><th>Event</th><th>When</th><th class="num">Transactions</th></tr></thead>
-  <tbody>{% for e, n in events %}<tr><td><a href="/events/{{ e.id }}">{{ e.name }}</a></td><td>{{ e.date_from or "" }}{% if e.date_to %} to {{ e.date_to }}{% endif %}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table>
-  {% else %}<p class="muted">No events yet. Mark a transaction one-off and give it an event (e.g. "Lisbon trip") to group it here.</p>{% endif %}
+  <table><thead><tr><th>Event</th><th>When</th><th class="num">Transactions</th><th class="num">You paid</th><th class="num">Cost you</th><th class="num">Still owed to you</th></tr></thead>
+  <tbody>{% for e, m, n in events %}<tr><td><a href="/events/{{ e.id }}">{{ e.name }}</a></td>
+    <td class="nowrap">{% if m.first %}{{ m.first }}{% if m.last != m.first %} to {{ m.last }}{% endif %}{% endif %}</td>
+    <td class="num">{{ n }}</td><td class="num">{{ m.paid|eur2 }}</td><td class="num">{{ m.yours|eur2 }}</td>
+    <td class="num">{% if m.still_owed > 0 %}<span class="tag shared">{{ m.still_owed|eur2 }}</span>{% elif m.owed %}<span class="muted">settled</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="muted">No events yet. Use <strong>Event &amp; sharing</strong> on any transaction (on a category page) to group a trip, split a payment with friends, or mark a repayment.</p>{% endif %}
 </section>
+{% if overall.owed - (events|sum(attribute="1.owed")) > 0 or overall.repaid - (events|sum(attribute="1.repaid")) > 0 %}
+<p class="small muted">Includes shared payments and repayments that are not in an event.</p>
+{% endif %}
 {% endblock %}

@@ -4,7 +4,7 @@ from __future__ import annotations
 import calendar
 import statistics
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
@@ -133,13 +133,15 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
     ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
     if view == HABITS:
         txs = [t for t in all_txs if not t.one_off]
+    txs = [_counted(t) for t in txs if not t.repayment]   # G3: your share only; repayments settle what you are owed
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=len(txs),
                  files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped), view=view)
     a.integrity = _integrity.check(all_txs)             # balances need every row; unmapped accounts are listed separately
     a.one_offs = sorted((t for t in all_txs if t.one_off), key=lambda t: t.date)
-    a.one_off_spending = -sum((t.amount for t in a.one_offs if t.kind == SPENDING), ZERO)
-    a.one_off_income = sum((t.amount for t in a.one_offs if t.kind == INCOME), ZERO)
-    a.one_off_invested = -sum((t.amount for t in a.one_offs if t.kind == INVESTMENT), ZERO)
+    counted = [_counted(t) for t in a.one_offs if not t.repayment]
+    a.one_off_spending = -sum((t.amount for t in counted if t.kind == SPENDING), ZERO)
+    a.one_off_income = sum((t.amount for t in counted if t.kind == INCOME), ZERO)
+    a.one_off_invested = -sum((t.amount for t in counted if t.kind == INVESTMENT), ZERO)
 
     spend = [t for t in txs if t.kind == SPENDING]
     income = [t for t in txs if t.kind == INCOME]
@@ -242,6 +244,11 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
 
     a.observations = _observations(a, spend, mer)
     return a
+
+
+def _counted(t: Transaction) -> Transaction:
+    """A copy carrying the amount your numbers use (your share of a shared payment); the original keeps what the bank shows."""
+    return replace(t, amount=t.counted) if t.counted != t.amount else t
 
 
 def _observations(a: Analysis, spend: list[Transaction], mer: dict) -> list[str]:

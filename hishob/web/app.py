@@ -23,6 +23,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from .. import corrections as fixes
+from .. import events as evs
 from .. import inbox as needs
 from .. import integrity
 from .. import oneoffs as once
@@ -57,6 +58,11 @@ def eur2(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,.2f}"
 
 
+def _year_cost(trips, year: int) -> Decimal:
+    """What events that ended in `year` cost you."""
+    return sum((m.yours for _, m, _ in trips if m.last and m.last.year == year), Decimal(0))
+
+
 class CorrectionIn(BaseModel):
     scope: Literal["this", "merchant", "contains"]
     category: str = Field(max_length=200)
@@ -69,11 +75,15 @@ class UndoIn(BaseModel):
     token: str = Field(max_length=64)
 
 
-class OneOffIn(BaseModel):
+class TrackIn(BaseModel):
     txn_ids: list[int] = Field(min_length=1, max_length=20_000)
-    one_off: bool = True
+    one_off: bool = False
     note: str = Field("", max_length=400)
     event: str = Field("", max_length=200)
+    share: Literal["all", "split", "amount"] = "all"
+    people: int = Field(0, ge=0, le=1000)
+    share_amount: Decimal | None = Field(None, ge=0, le=10_000_000)
+    repayment: bool = False
 
 
 class ProfileIn(BaseModel):
@@ -163,6 +173,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Life(life_path) as life:
             names = {e.id: e.name for e in life.events()}
             ev_of = {t: names.get(e, "") for t, e in once.events_by_txn(life).items()}
+            trips = [x for x in evs.summaries(life, rows) if x[2]]
         ids = {id(r.tx): r.txn_id for r in rows}
         one_offs = [(ids[id(t)], t, ev_of.get(ids[id(t)], "")) for t in a.one_offs]
         recurring = {r.merchant for r in analyse([r.tx for r in rows], view=HABITS).recurring}
@@ -178,7 +189,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                     kpis=viz.kpis(a, eur), cash=viz.cashflow(a, eur), segments=viz.where(a), pace=viz.pace(rows, a, habits),
                     cal=viz.calendar(rows, a, eur, habits), merchants=top_merchants, fixed=fixed_rows,
                     fixed_total=sum((r.monthly for r in a.recurring), Decimal(0)),
-                    one_offs=one_offs, suggestions=suggestions, notes=notes, events=sorted(set(names.values()), key=str.casefold),
+                    one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),
+                    track={i: (ev_of.get(i, ""), notes[i].note if i in notes else "") for i in set(notes) | set(ev_of)},
+                    trips=trips[:6], trips_year=_year_cost(trips, a.end.year), owed=evs.owed_overall(rows),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
     @app.get("/inbox")
@@ -291,33 +304,42 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         return PlainTextResponse(text, media_type="application/toml",
                                  headers={"Content-Disposition": 'attachment; filename="hishob-profile.toml"'})
 
-    @app.post("/oneoffs")
-    def set_one_off(body: OneOffIn):
+    @app.post("/track")
+    def track(body: TrackIn):
         try:
             with Store(db_path) as store, Life(life_path) as life:
-                once.mark(store, life, body.txn_ids, body.one_off, body.note, body.event)
-        except (once.OneOffError, LifeError) as e:
+                evs.track(store, life, body.txn_ids, event=body.event, one_off=body.one_off, note=body.note,
+                          share=evs.Share(body.share, body.people, body.share_amount), repayment=body.repayment)
+        except (evs.TrackError, LifeError) as e:
             raise HTTPException(422, str(e)) from None
         n = len(body.txn_ids)
-        return {"lines": [f"{n} transaction{'s' if n != 1 else ''} {'marked one-off' if body.one_off else 'back in your habits'}"
-                          + (f" ({body.event.strip()})" if body.one_off and body.event.strip() else "") + "."]}
+        what = [w for w, on in (("one-off", body.one_off), ("shared", body.share != "all"), ("a repayment", body.repayment)) if on]
+        return {"lines": [f"{n} transaction{'s' if n != 1 else ''} saved"
+                          + (f" as {', '.join(what)}" if what else "")
+                          + (f" in {body.event.strip()}" if body.event.strip() else "") + "."]}
 
     @app.get("/events")
     def events_page(request: Request):
+        with Store(db_path) as store:
+            rows = labelled_rows(store, classifier(settings(), store))
         with Life(life_path) as life:
-            evs = [(e, len(once.event_txn_ids(life, e.id))) for e in life.events()]
-        return page(request, "events.html", events=evs)
+            items = evs.summaries(life, rows)
+        return page(request, "events.html", events=items, overall=evs.owed_overall(rows))
 
     @app.get("/events/{event_id}")
     def event_page(request: Request, event_id: int):
         with Life(life_path) as life:
             ev = life.event(event_id)
             ids = set(once.event_txn_ids(life, event_id)) if ev else set()
+            names = sorted({e.name for e in life.events()}, key=str.casefold)
         if not ev:
             return page(request, "missing.html", status=404, category_name="that event")
         with Store(db_path) as store:
             rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.txn_id in ids]
-        return page(request, "event.html", event=ev, rows=rows, total=sum((r.tx.amount for r in rows), Decimal(0)))
+            notes = store.annotations()
+        rows.sort(key=lambda r: (r.tx.date, r.txn_id))
+        return page(request, "event.html", event=ev, rows=rows, money=evs.money(rows), events=names,
+                    track={r.txn_id: (ev.name, notes[r.txn_id].note if r.txn_id in notes else "") for r in rows})
 
     @app.get("/category/{name:path}")
     def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):
@@ -329,7 +351,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             names = {e.id: e.name for e in life.events()}
             events = sorted(set(names.values()), key=str.casefold)
             ev_of = {t: names.get(e, "") for t, e in once.events_by_txn(life).items()}
-        oneoff_info = {r.txn_id: (ev_of.get(r.txn_id, ""), notes.get(r.txn_id, (False, ""))[1]) for r in rows}
+        track = {r.txn_id: (ev_of.get(r.txn_id, ""), notes[r.txn_id].note if r.txn_id in notes else "") for r in rows}
         if not rows:
             return page(request, "missing.html", status=404, category_name=name)
         months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
@@ -341,8 +363,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         shown.sort(key=lambda r: (r.tx.date, r.txn_id), reverse=True)
         pages = max(1, -(-len(shown) // PAGE_SIZE))
         page_no = min(max(page_no, 1), pages)
-        return page(request, "category.html", category_name=name, oneoff_info=oneoff_info, events=events, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
-                    total=sum((r.tx.amount for r in shown), Decimal(0)), months=months, accounts=accounts,
+        return page(request, "category.html", category_name=name, track=track, events=events, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
+                    total=sum((r.tx.counted for r in shown if not r.tx.repayment), Decimal(0)), months=months, accounts=accounts,
                     categories=categories, f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
                     query=lambda p: urlencode({k: v for k, v in {"month": month, "account": account, "q": q, "page_no": p}.items() if v}))
 

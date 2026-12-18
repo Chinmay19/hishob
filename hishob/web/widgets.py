@@ -118,7 +118,7 @@ class Kpi:
     label: str
     value: str
     icon: str
-    delta: str = ""     # "+12% vs Oct"
+    delta: str = ""     # "Nov +12% vs Oct": last full month against the one before (the value is the whole period)
     trend: str = ""     # "up" | "down" | ""
     good: bool | None = None
     spark: str = ""     # polyline points in a 100x28 box
@@ -147,9 +147,9 @@ def kpis(a, eur) -> list[Kpi]:
             if abs(ch) >= 0.005:
                 k.trend = "up" if ch > 0 else "down"
                 k.good = (ch > 0) == up_is_good
-                k.delta = f"{ch:+.0%} vs {_month_label(prev.month)}"
+                k.delta = f"{_month_label(last.month)} {ch:+.0%} vs {_month_label(prev.month)}"
             else:
-                k.delta = f"flat vs {_month_label(prev.month)}"
+                k.delta = f"{_month_label(last.month)} flat vs {_month_label(prev.month)}"
         return k
 
     rates = [rate(m) for m in full]
@@ -163,9 +163,9 @@ def kpis(a, eur) -> list[Kpi]:
     if last is not None and rate(last) is not None and rate(prev) is not None:
         d = (rate(last) - rate(prev)) * 100
         if abs(d) >= 0.5:
-            k.trend, k.good, k.delta = ("up" if d > 0 else "down"), d > 0, f"{d:+.0f} pts vs {_month_label(prev.month)}"
+            k.trend, k.good, k.delta = ("up" if d > 0 else "down"), d > 0, f"{_month_label(last.month)} {d:+.0f} pts vs {_month_label(prev.month)}"
         else:
-            k.delta = f"flat vs {_month_label(prev.month)}"
+            k.delta = f"{_month_label(last.month)} flat vs {_month_label(prev.month)}"
     out.append(k)
     return out
 
@@ -298,9 +298,9 @@ class Pace:
 def _daily_spend(rows, habits: bool) -> dict[date, Decimal]:
     out: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for r in rows:
-        if r.label.kind != SPENDING or (habits and r.tx.one_off):
+        if r.label.kind != SPENDING or r.tx.repayment or (habits and r.tx.one_off):
             continue
-        out[r.tx.date] -= r.tx.amount
+        out[r.tx.date] -= r.tx.counted
     return out
 
 

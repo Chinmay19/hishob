@@ -1,0 +1,43 @@
+{# G3: how a transaction counts. One dialog for event, shared payment, repayment and one-off. #}
+{% macro track_button(i, t, info, text, oneoff=none) -%}
+<button class="link" type="button" data-track="{{ i }}" data-dir="{{ 'in' if t.amount > 0 else 'out' }}" data-paid="{{ t.amount|abs }}"
+  data-oneoff="{{ 1 if (t.one_off if oneoff is none else oneoff) else 0 }}" data-share="{{ t.share if t.share is not none else '' }}" data-repayment="{{ 1 if t.repayment else 0 }}"
+  data-event="{{ info[0] }}" data-note="{{ info[1] }}" data-label="{{ t.date }} · {{ t.merchant }} · {{ t.amount|eur2 }}">{{ text }}</button>
+{%- endmacro %}
+
+{% macro track_tags(t, info) -%}
+{% if info[0] %}<span class="tag ev">{{ info[0] }}</span>{% endif %}
+{% if t.share is not none and t.amount < 0 %}<span class="tag shared" title="You paid {{ t.amount|abs|eur2 }}; {{ (-t.amount - t.share)|eur2 }} is owed to you">your share {{ t.share|eur2 }}</span>{% endif %}
+{% if t.repayment %}<span class="tag shared">paid back</span>{% endif %}
+{% if t.one_off %}<span class="tag plain">one-off</span>{% endif %}
+{%- endmacro %}
+
+{% macro track_dialog(events) %}
+<dialog id="track" aria-labelledby="tracktitle">
+  <form method="dialog" id="trackform">
+    <h2 id="tracktitle">Event, sharing and one-off</h2>
+    <p id="trwhat" class="muted"></p>
+    <label>Event <span class="muted">(optional, e.g. a trip; it changes no number by itself)</span>
+      <input id="trevent" type="text" maxlength="80" list="eventnames" placeholder="Lisbon trip"></label>
+    <datalist id="eventnames">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist>
+    <fieldset id="trshare">
+      <legend>Your share</legend>
+      <label><input type="radio" name="trmode" value="all" checked> All mine</label>
+      <label><input type="radio" name="trmode" value="split"> Split evenly between
+        <input id="trpeople" class="short" type="number" min="2" max="50" step="1" value="2" aria-label="Number of people"> people</label>
+      <label><input type="radio" name="trmode" value="amount"> My share is
+        <input id="tramount" class="short" type="text" inputmode="decimal" placeholder="0.00" aria-label="Your share in euros"></label>
+      <p class="small muted" id="trsum" aria-live="polite"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Counts as</legend>
+      <label id="trrepaywrap"><input type="checkbox" id="trrepay"> Someone paying me back <span class="muted">(settles what you are owed; never income)</span></label>
+      <label><input type="checkbox" id="troneoff"> One-off <span class="muted">(left out of Habits: averages, charts, savings rate)</span></label>
+    </fieldset>
+    <label>Note <span class="muted">(optional)</span> <input id="trnote" type="text" maxlength="200"></label>
+    <p class="err" id="trerr" role="alert"></p>
+    <div class="actions"><button class="btn" id="trsave" type="button">Save</button>
+      <button class="btn ghost" value="cancel" type="submit">Cancel</button></div>
+  </form>
+</dialog>
+{% endmacro %}

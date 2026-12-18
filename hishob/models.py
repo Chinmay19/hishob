@@ -31,6 +31,13 @@ class Transaction:
     merchant: str = ""
     counterparty_own: str = ""   # alias if the counterparty is one of your own accounts
     one_off: bool = False         # flagged by you (B3): left out of the Habits view
+    share: Decimal | None = None  # G3: money out shared with others; only this part is yours (None = all of it)
+    repayment: bool = False       # G3: money in from someone paying you back; settles what you are owed, never income
+
+    @property
+    def counted(self) -> Decimal:
+        """The amount your numbers use: your share of a shared payment, else the amount itself."""
+        return -self.share if self.share is not None and self.amount < 0 else self.amount
 
     @property
     def month(self) -> str:

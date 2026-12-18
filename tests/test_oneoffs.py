@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from hishob import oneoffs
+from hishob import events, oneoffs
 from hishob.analysis import HABITS, analyse
 from hishob.cli import main
 from hishob.config import load_settings
@@ -16,7 +16,7 @@ from hishob.core.life import EVENT, MIGRATIONS, Life, LifeError
 from hishob.corrections import classifier_for
 from hishob.migrate import migrate
 from hishob.reclassify import labelled_rows, reclassify
-from hishob.store import Store
+from hishob.store import Annotation, Store
 from hishob.web.app import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,21 +74,21 @@ def biggest_spending(rows, n=2):
 def test_marking_flags_links_and_unmarking_undoes_both(db, demo, tmp_path):
     ids = biggest_spending(rows_of(db, demo))
     with Store(db) as s, Life(tmp_path / "life.db") as life:
-        ev = oneoffs.mark(s, life, ids, True, "new laptop", "Big purchases")
-        assert {i: s.annotations()[i] for i in ids} == {i: (True, "new laptop") for i in ids}
+        ev = events.track(s, life, ids, one_off=True, note="new laptop", event="Big purchases")
+        assert {i: s.annotations()[i] for i in ids} == {i: Annotation(True, "new laptop") for i in ids}
         assert oneoffs.event_txn_ids(life, ev) == sorted(ids)
-        oneoffs.mark(s, life, ids, False)
+        events.track(s, life, ids)
         assert s.annotations() == {} and oneoffs.event_txn_ids(life, ev) == []
-        with pytest.raises(oneoffs.OneOffError):
-            oneoffs.mark(s, life, [10**9], True)
-        with pytest.raises(oneoffs.OneOffError):
-            oneoffs.mark(s, life, ids, True, "x" * 300)
+        with pytest.raises(events.TrackError):
+            events.track(s, life, [10**9], one_off=True)
+        with pytest.raises(events.TrackError):
+            events.track(s, life, ids, one_off=True, note="x" * 300)
 
 
 def test_habits_leaves_one_offs_out_and_the_difference_reconciles(db, demo, tmp_path):
     ids = biggest_spending(rows_of(db, demo))
     with Store(db) as s, Life(tmp_path / "life.db") as life:
-        oneoffs.mark(s, life, ids, True)
+        events.track(s, life, ids, one_off=True)
     txs = [r.tx for r in rows_of(db, demo)]
     every, habits = analyse(txs), analyse(txs, view=HABITS)
     assert every.one_off_spending > 0 and len(every.one_offs) == len(habits.one_offs) == 2
@@ -151,28 +151,28 @@ def web(demo, db):
 def test_web_marking_changes_the_habits_view_and_the_event_page_lists_the_rows(web, db, demo):
     client, token = web
     ids = biggest_spending(rows_of(db, demo))
-    r = client.post("/oneoffs", json={"txn_ids": ids, "one_off": True, "note": "", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
-    assert r.status_code == 200 and "marked one-off" in r.json()["lines"][0]
+    r = client.post("/track", json={"txn_ids": ids, "one_off": True, "note": "", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
+    assert r.status_code == 200 and "as one-off in Big purchases" in r.json()["lines"][0]
     every, habits = client.get("/").text, client.get("/?view=habits").text
     assert "One-offs" in every and "left out of the numbers above" in habits and "included above" in every
     events = client.get("/events").text
     assert "Big purchases" in events
     ev_id = re.search(r'href="/events/(\d+)"', events).group(1)
     page = client.get(f"/events/{ev_id}").text
-    assert page.count('class="nowrap"') == 2
+    assert page.count('data-track=') == 2
     assert client.get("/events/999").status_code == 404
 
 
 def test_web_refuses_bad_one_off_requests(web):
     client, token = web
-    assert client.post("/oneoffs", json={"txn_ids": [10**9], "one_off": True}, headers={"X-CSRF-Token": token}).status_code == 422
-    assert client.post("/oneoffs", json={"txn_ids": [1], "one_off": True}).status_code == 403                    # CSRF
+    assert client.post("/track", json={"txn_ids": [10**9], "one_off": True}, headers={"X-CSRF-Token": token}).status_code == 422
+    assert client.post("/track", json={"txn_ids": [1], "one_off": True}).status_code == 403                    # CSRF
 
 
 def test_pdf_report_honours_the_view(db, demo, tmp_path, monkeypatch):
     import hishob.cli as cli
     with Store(db) as s, Life(db.with_name("life.db")) as life:
-        oneoffs.mark(s, life, biggest_spending(rows_of(db, demo)), True)
+        events.track(s, life, biggest_spending(rows_of(db, demo)), one_off=True)
     seen = {}
     real = cli.build_pdf
     monkeypatch.setattr(cli, "build_pdf", lambda a, out: (seen.__setitem__(a.view, a), real(a, out))[1])
@@ -184,20 +184,21 @@ def test_pdf_report_honours_the_view(db, demo, tmp_path, monkeypatch):
     assert len(habits.one_offs) == 2 and every.spending - habits.spending == every.one_off_spending > 0
 
 
-def test_category_page_keeps_the_event_and_note_on_the_one_off_button(web, db, demo):
+def test_category_page_keeps_the_event_and_note_on_the_track_button(web, db, demo):
     client, token = web
     (i,) = biggest_spending(rows_of(db, demo), 1)
-    client.post("/oneoffs", json={"txn_ids": [i], "one_off": True, "note": "synthetic note", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
+    client.post("/track", json={"txn_ids": [i], "one_off": True, "note": "synthetic note", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
     cat = next(r for r in rows_of(db, demo) if r.txn_id == i).label.category
     page = client.get(f"/category/{cat}").text
-    assert f'data-oneoff="{i}" data-flagged="1" data-event="Big purchases" data-note="synthetic note"' in page
+    assert f'data-track="{i}"' in page and 'data-oneoff="1"' in page
+    assert 'data-event="Big purchases" data-note="synthetic note"' in page
 
 
 def test_a_failed_finance_write_restores_the_event_links(db, demo, tmp_path, monkeypatch):
     (i,) = biggest_spending(rows_of(db, demo), 1)
     with Store(db) as s, Life(tmp_path / "life.db") as life:
-        ev = oneoffs.mark(s, life, [i], True, "", "First")
-        monkeypatch.setattr(s, "set_one_off", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("disk full")))
+        ev = events.track(s, life, [i], one_off=True, event="First")
+        monkeypatch.setattr(s, "set_annotations", lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("disk full")))
         with pytest.raises(sqlite3.OperationalError):
-            oneoffs.mark(s, life, [i], True, "", "Second")
+            events.track(s, life, [i], one_off=True, event="Second")
         assert oneoffs.events_by_txn(life) == {i: ev}

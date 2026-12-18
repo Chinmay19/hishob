@@ -21,7 +21,7 @@
       <input id="trevent" type="text" maxlength="80" list="eventnames" placeholder="Lisbon trip"></label>
     <datalist id="eventnames">{% for e in events %}<option value="{{ e }}">{% endfor %}</datalist>
     <label id="trcatwrap">Category <span class="muted">(pick one or type a new one; changes only this transaction)</span>
-      <input id="trcat" type="text" maxlength="80" list="trcats" autocomplete="off"></label>
+      <input id="trcat" type="text" maxlength="60" list="trcats" autocomplete="off"></label>
     <datalist id="trcats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
     <fieldset id="trshare">
       <legend>Your share</legend>

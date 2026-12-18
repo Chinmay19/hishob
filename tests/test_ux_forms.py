@@ -70,3 +70,14 @@ def test_a_failed_track_leaves_the_category_alone(web):
     assert bad.status_code == 422
     with Store(db) as s:
         assert s.labels()[i].label.category == old
+
+
+def test_a_split_transfer_is_not_recategorised_from_the_dialog(web):
+    client, h, db = web
+    parts = [{"name": "Coffee", "kind": "spending", "category": "Eating out", "unit": "eur", "value": "2"},
+             {"name": "Rest", "kind": "spending", "category": "Other", "unit": "rest"}]
+    assert client.post("/splits", json={"name": "Cafe split", "pattern": "cafe example", "parts": parts}, headers=h).status_code == 200
+    i, old = _row(db, out=True)
+    assert client.post("/track", json={"txn_ids": [i], "category": "Elsewhere"}, headers=h).status_code == 422
+    with Store(db) as s:
+        assert s.labels()[i].label.category == old

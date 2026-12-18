@@ -440,6 +440,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         ids = [i for i in txn_ids if i in by_id and not (i in labels and labels[i].label.category.casefold() == want)]
         if not ids:
             return None
+        rules, manual = store.split_rules(), store.manual_splits()
+        if any(i in manual or any(r.matches(by_id[i]) for r in rules) for i in ids):
+            raise fixes.CorrectionError("A split transfer's parts carry the categories; change them on the Profile page.")
         if any(by_id[i].amount > 0 for i in ids) and any(by_id[i].amount < 0 for i in ids):
             raise fixes.CorrectionError("Money in and money out cannot share a new category; change them separately.")
         return fixes.apply(store, make, fixes.Correction("this", category, ids, new_kind="income" if by_id[ids[0]].amount > 0 else "spending"))

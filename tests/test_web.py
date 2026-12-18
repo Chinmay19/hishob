@@ -316,6 +316,7 @@ def test_correct_preview_apply_and_undo_loop(web):
 
     p = post_json(web, "/corrections/preview", body).json()
     assert p["count"] >= 1 and p["rows"][0]["to"] == "Weekly shop"
+    assert p["total"].startswith("-€") and p["rows"][0]["amount"].startswith("-€")    # formatted, signed
     assert int(web.client.get("/category/Groceries").text.split("<small>")[1].split(" transaction")[0]) == n   # preview saved nothing
 
     out = post_json(web, "/corrections/apply", body).json()

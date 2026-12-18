@@ -354,7 +354,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                 make = lambda extra: classifier(s, store, extra)           # noqa: E731
                 if action == "preview":
                     p = fixes.preview(store, make, c)
-                    return {"count": p.count, "rows": p.rows}
+                    return {"count": p.count, "total": eur2(p.total),
+                            "rows": [{**r, "amount": eur2(r["amount"])} for r in p.rows]}
                 applied = fixes.apply(store, make, c)
         except fixes.CorrectionError as e:
             raise HTTPException(422, str(e)) from None

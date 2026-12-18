@@ -197,3 +197,28 @@ def test_odd_numbers_are_refused_not_crashing_and_counts_stay_per_bank_transacti
         before = analyse([r.tx for r in rows(s)]).n_transactions
         add_rule(s)
         assert analyse([r.tx for r in rows(s)]).n_transactions == before
+        txs = [r.tx for r in rows(s)]
+        txs[0].repayment = True
+        assert analyse(txs).n_transactions == before - 1                                      # a repayment is not counted
+
+
+def test_deleting_a_rule_resets_its_hand_set_splits_and_a_later_rule_gets_its_turn(web, db):
+    client, h = web
+    body = {"name": "Money to India", "pattern": "wise", "currency": "INR", "rate": "100", "rate_from": "2026-01-01", "parts": PARTS}
+    assert client.post("/splits", json=body, headers=h).status_code == 200
+    with Store(db) as s:
+        jan = min(i for i, t in s.load_with_ids() if t.counterparty_name == "Wise")
+    good = [{"name": "EMI", "kind": "spending", "category": "Loans & EMI", "amount": "210"},
+            {"name": "Investing in India", "kind": "investment", "category": "India investments", "amount": "790"}]
+    assert client.post(f"/splits/txn/{jan}", json={"parts": good}, headers=h).status_code == 200
+    out = client.post("/splits/1/delete", json={}, headers=h).json()
+    assert "1 adjusted by hand reset too" in out["lines"][0]
+    with Store(db) as s:
+        assert s.manual_splits() == {}
+    bad = {**body, "parts": [{**PARTS[0], "name": 7}, PARTS[2]]}
+    assert client.post("/splits", json=bad, headers=h).status_code == 422                       # not text: refused, no 500
+
+    big = splits.SplitRule(1, "big", "wise", splits.validate_parts([{**PARTS[0], "unit": "eur", "value": "5000"}, PARTS[2]], ""))
+    fits = splits.SplitRule(2, "fits", "wise", splits.validate_parts([{**PARTS[0], "unit": "eur", "value": "100"}, PARTS[2]], ""))
+    pieces, used = splits.pieces_for(tx(1, "-1000", "Wise"), 1, [big, fits], {})
+    assert used is fits and pieces[0].amount == D(100)

@@ -133,7 +133,7 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
     ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
     if view == HABITS:
         txs = [t for t in all_txs if not t.one_off]
-    n_bank = len(txs)                                    # bank transactions in this view (a split one counts once)
+    n_bank = sum(1 for t in txs if not t.repayment)    # bank transactions in this view (a split one counts once)
     txs = [x for t in txs if not t.repayment for x in pieces(t)]   # your share only; repayments settle what you are owed;
                                                                   # a split transfer counts as its parts
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=n_bank,

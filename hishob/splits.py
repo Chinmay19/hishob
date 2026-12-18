@@ -107,7 +107,9 @@ class SplitRule:
 
 
 # ------------------------------------------------------------------ validation and storage
-def _text(v: str, what: str, minimum: int = 1) -> str:
+def _text(v, what: str, minimum: int = 1) -> str:
+    if v is not None and not isinstance(v, str):
+        raise SplitError(f"{what} must be text.")
     v = " ".join((v or "").split())
     if not minimum <= len(v) <= MAX_TEXT:
         raise SplitError(f"{what} needs {minimum} to {MAX_TEXT} characters.")
@@ -218,10 +220,11 @@ def pieces_for(tx: Transaction, txn_id: int, rules: list[SplitRule], manual: dic
         return None, None
     if txn_id in manual:
         return manual[txn_id], None
+    failed = None
     for rule in rules:
         if rule.matches(tx):
             try:
                 return rule.split(tx), rule
             except SplitError:
-                return None, rule                         # shown on the profile page; the payment keeps its label
-    return None, None
+                failed = failed or rule                   # try the next rule; shown on the profile page
+    return None, failed                                   # nothing fits: the payment keeps its label

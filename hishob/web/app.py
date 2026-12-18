@@ -323,10 +323,16 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     @app.post("/splits/{rule_id}/delete")
     def split_delete(rule_id: int):
         with Store(db_path) as store:
-            if rule_id not in {r.id for r in store.split_rules()}:
+            rule = next((r for r in store.split_rules() if r.id == rule_id), None)
+            if rule is None:
                 raise HTTPException(404, "No such split rule.")
+            manual = store.manual_splits()
+            adjusted = [i for i, t in store.load_with_ids() if i in manual and rule.matches(t)]
+            for i in adjusted:                         # otherwise they would stay split with no page to reset them
+                store.set_manual_split(i, None)
             store.delete_split_rule(rule_id)
-        return {"lines": ["Split rule deleted. Matching payments count as one amount again (splits you set by hand stay)."]}
+        return {"lines": ["Split rule deleted. Matching payments count as one amount again"
+                          + (f" ({len(adjusted)} adjusted by hand reset too)." if adjusted else ".")]}
 
     @app.post("/splits/txn/{txn_id}")
     def split_manual(txn_id: int, body: ManualSplitIn):

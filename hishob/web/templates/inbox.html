@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Inbox · hishob{% endblock %}
+{% block main %}
+<h1>Inbox <small id="counter" aria-live="polite">loading…</small></h1>
+<p class="muted small">Keys work on the highlighted item: <kbd>1</kbd>–<kbd>9</kbd> accept a suggestion for every transaction of that merchant,
+  <kbd>r</kbd> make a rule from text, <kbd>n</kbd> skip for now, <kbd>l</kbd> review later. Undo is in the message that follows.</p>
+<section class="card"><ul id="queue" class="inbox"></ul><p id="empty" class="muted" hidden>Nothing needs your attention. Every transaction has a category.</p></section>
+<section class="card" id="laterbox" hidden><h2>Review later</h2><ul id="later" class="inbox"></ul></section>
+{% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}
+{% endblock %}
+{% block dialogs %}
+<dialog id="rule" aria-labelledby="ruletitle">
+  <form method="dialog">
+    <h2 id="ruletitle">Make a rule</h2>
+    <p id="rulewhat" class="muted"></p>
+    <label>Transactions containing <input id="ruletext" type="text" maxlength="80"></label>
+    <label>Get the category <select id="rulecat"></select></label>
+    <div id="rulepreview" class="preview" aria-live="polite"></div>
+    <p id="ruleerr" class="err"></p>
+    <div class="actions"><button class="btn" id="ruleapply" type="button" disabled>Create rule</button> <button class="btn ghost" value="cancel" type="submit">Cancel</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/inbox.js"></script>{% endblock %}

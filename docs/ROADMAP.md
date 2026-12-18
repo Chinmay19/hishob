@@ -74,7 +74,7 @@ A purely on-device splitter would be more private for friends but could never li
 | A3 | ~~Synthetic data generator (fixtures, demo, screenshots)~~ **done** | **P0** | S-M | |
 | A4 | Local web app shell + import page | **P0** | M | A1 |
 | B1 | Category drill-down with inline correction | **P1** | M | A2, A4 |
-| B2 | Uncategorised inbox, "make a rule", live re-analysis | **P1** | M | B1 |
+| B2 | ~~Uncategorised inbox, "make a rule", live re-analysis~~ **done** | **P1** | M | B1 |
 | B3 | ~~One-off marking, "habits" vs "everything" view~~ **done** | **P1** | S-M | A2, A4 |
 | B4 | Context profile (income, investing, recurring transfers) feeding the classifier | **P1** | M | A2 |
 | B5 | ~~Integrity checks (balance chain, card reconciliation, unmapped accounts)~~ **done** | **P1** | S | A1 |
@@ -231,7 +231,9 @@ After saving, totals on the page update in place (HTMX swap) and a toast shows t
 Also: bulk select several rows → set category; create a new category inline.
 **Done when:** the whole correct-and-recompute loop takes ≤3 clicks and no full page reload.
 
-## B2. Uncategorised inbox (P1, M)
+## B2. Uncategorised inbox (P1, M) — DONE
+
+**Result:** `hishob/inbox.py` + `/inbox`. Skip is per browser session, Review later is kept in browser storage; ambiguous transfers arrive with B4.
 
 A queue of "needs attention" items: uncategorised spending (largest first), low-confidence labels (<0.6), and ambiguous transfers (B4).
 - Each item shows merchant, amount, date, description, and **suggested categories** (rules that almost matched; the category most used by merchants with similar names via simple token similarity).

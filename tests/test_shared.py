@@ -147,3 +147,14 @@ def test_web_tracks_a_shared_payment_and_the_event_pages_show_what_is_owed(web, 
     bad = client.post("/track", json={"txn_ids": [n["Grocer"]], "share": "amount", "share_amount": "500"}, headers=h)
     assert bad.status_code == 422 and "more than what you paid" in bad.json()["detail"]
     assert client.post("/track", json={"txn_ids": [n["Grocer"]]}).status_code == 403                    # CSRF
+
+
+def test_repayments_are_never_one_off_candidates_and_the_inbox_total_uses_your_share(db, tmp_path):
+    from hishob import oneoffs
+    with Store(db) as s, Life(tmp_path / "life.db") as life:
+        n = ids_by_name(s)
+        events.track(s, life, [n["S. Friend"], n["K. Friend"], n["L. Friend"]], repayment=True)
+        assert not {x.txn_id for x in oneoffs.suggest(rows(s), set(), min_amount=D(1))} & {n["S. Friend"], n["K. Friend"], n["L. Friend"]}
+        events.track(s, life, [n["Hotel Lisboa"]], share=events.Share("split", 4))
+        hotel = next(it for it in inbox.build(rows(s)).items if n["Hotel Lisboa"] in it.txn_ids)
+        assert hotel.total == D("-200.00")

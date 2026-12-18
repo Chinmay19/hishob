@@ -37,7 +37,8 @@ def suggest(rows: list[LabelledRow], recurring_merchants: set[str], min_amount: 
     from a merchant that is not recurring, and not already flagged. Largest first. A category with nothing else in it
     only needs min_amount (a single large gift is the classic one-off)."""
     def usual(r: LabelledRow) -> bool:                # what "normal" is made of: unflagged, money in the expected direction
-        return r.label.kind in (SPENDING, INCOME) and not r.tx.one_off and (r.label.kind == SPENDING) == (r.tx.amount < 0)
+        return (r.label.kind in (SPENDING, INCOME) and not r.tx.one_off and not r.tx.repayment
+                and (r.label.kind == SPENDING) == (r.tx.amount < 0))
 
     by_cat: dict[tuple[str, str], list[Decimal]] = defaultdict(list)
     for r in rows:

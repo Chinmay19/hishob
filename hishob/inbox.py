@@ -113,7 +113,7 @@ def build(rows: list[LabelledRow]) -> Inbox:
         ds = sorted(r.tx.date for r in rs)
         gw = set().union(*(words(r.label.merchant, r.tx.counterparty_name, r.tx.description) for r in rs))
         items.append(Item(
-            key=key, kind=what, merchant=rs[0].label.merchant, count=len(rs), total=sum((r.tx.amount for r in rs), Decimal(0)),
+            key=key, kind=what, merchant=rs[0].label.merchant, count=len(rs), total=sum((r.tx.counted for r in rs), Decimal(0)),
             txn_ids=sorted(r.txn_id for r in rs), example_id=example.txn_id, has_name=bool(example.tx.counterparty_name.strip()),
             first=str(ds[0]), last=str(ds[-1]), sample=example.tx.description[:120],
             suggestions=_suggest(gw, kind, index[kind], [c for c, _ in usage[kind].most_common()],

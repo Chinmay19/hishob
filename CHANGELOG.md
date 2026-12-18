@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/Chinmay19/hishob/compare/v0.5.0...v0.6.0) (2026-12-18)
+
+
+### Features
+
+* app shell, design system, colour and finance widgets (C6) ([#89](https://github.com/Chinmay19/hishob/issues/89)) ([54faed7](https://github.com/Chinmay19/hishob/commit/54faed7575ad1a4f73228a9131636ffc58af504a))
+* events are not one-offs; shared payments and repayments (G3, minimal) ([#91](https://github.com/Chinmay19/hishob/issues/91)) ([c6d79c1](https://github.com/Chinmay19/hishob/commit/c6d79c1b47f048bb147b35e537fb53e6246dc09c))
+
 ## [0.5.0](https://github.com/Chinmay19/hishob/compare/v0.4.0...v0.5.0) (2026-12-18)
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/Chinmay19/hishob/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* context profile, ambiguous transfers and transfer pairs (B4) ([#87](https://github.com/Chinmay19/hishob/issues/87)) ([2444a03](https://github.com/Chinmay19/hishob/commit/2444a032e5ef6d1d333fa393d057a54541d54240))
+* integrity checks on the imports page and in the PDF (B5) ([#84](https://github.com/Chinmay19/hishob/issues/84)) ([02e6424](https://github.com/Chinmay19/hishob/commit/02e6424507cd156e394b7411dd8c9e97fb8749f8))
+* one-offs with a Habits view, and the shared core's events and links (B3, G1) ([#86](https://github.com/Chinmay19/hishob/issues/86)) ([4ac54b0](https://github.com/Chinmay19/hishob/commit/4ac54b0265b1c7d47f826bf7b5111314276d89ca))
+* uncategorised inbox with suggestions and keyboard shortcuts (B2) ([#85](https://github.com/Chinmay19/hishob/issues/85)) ([b08b7b9](https://github.com/Chinmay19/hishob/commit/b08b7b9aaf569199e676dd62aa77ccedf6783ed5))
+
 ## [0.4.0](https://github.com/Chinmay19/hishob/compare/v0.3.0...v0.4.0) (2026-12-15)
 
 

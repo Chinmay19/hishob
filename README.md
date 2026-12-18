@@ -66,6 +66,13 @@ The format of each file is detected from its header row, so file names do not ma
 - **Invested** (e.g. Trading 212) is reported separately, not as spending.
 - The first/last month are **partial** if the data does not reach the month boundary; they are shaded and left out of monthly averages.
 - Recurring payments = same merchant in at least half the months with a steady monthly total.
+- **Events, shared payments and one-offs** are separate choices (web app, **Event & sharing** on any transaction):
+  - an **event** (e.g. "Lisbon trip") only groups transactions; it changes no number by itself, so trips stay part of your
+    normal spending;
+  - a **shared payment** counts only **your share** (an even split or a fixed amount); the rest is shown as owed to you;
+  - a **repayment** (a friend paying you back) settles what you are owed and is never counted as income;
+  - a **one-off** is left out of the Habits view.
+  The Events page and the dashboard show what each event cost you, what you paid and what is still owed to you.
 
 ## Improving categories
 

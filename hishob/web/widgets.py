@@ -298,9 +298,9 @@ class Pace:
 def _daily_spend(rows, habits: bool) -> dict[date, Decimal]:
     out: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for r in rows:
-        if r.label.kind != SPENDING or (habits and r.tx.one_off):
+        if r.label.kind != SPENDING or r.tx.repayment or (habits and r.tx.one_off):
             continue
-        out[r.tx.date] -= r.tx.amount
+        out[r.tx.date] -= r.tx.counted
     return out
 
 

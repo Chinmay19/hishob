@@ -126,7 +126,7 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
                            "income and spending, so nothing is counted twice. * = partial month (data does not cover it fully); "
                            "partial months are shaded in charts and left out of monthly averages."), SMALL))
     if a.one_offs:
-        rows = [[f"{t.date:%d %b %Y}", t.merchant, t.category, eur(t.amount)] for t in a.one_offs]
+        rows = [[f"{t.date:%d %b %Y}", t.merchant, t.category, eur(t.counted)] for t in a.one_offs]   # your share, like the total
         s.append(KeepTogether([
             Paragraph("One-offs", H2),
             Paragraph(esc(f"{len(a.one_offs)} transactions you marked one-off: {eur(a.one_off_spending)} spending"

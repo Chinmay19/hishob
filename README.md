@@ -131,7 +131,9 @@ docker compose down                 # stop
 - **One app per database.** Do not run `serve` on the same `data/` while the container is running.
 - **Back up `data/` before updating** (copy the folder, `.secret` included). A newer `main` may migrate the database, and an
   older version then refuses to open it.
-- `rules.local.toml` must exist (it may be empty), or Docker mounts an empty folder in its place.
+- `.env` and `rules.local.toml` must exist (`rules.local.toml` may be empty), or Docker mounts an empty folder in their place.
+- On Linux, make `data/` writable for the container's user: `sudo chown -R 10001 data` (Docker Desktop on a Mac needs nothing).
+- Compose gives the app a network of its own; do not attach other containers to it (the app has no login).
 - Inside the container the app listens on all of the container's interfaces; this is the only exception to "loopback only",
   allowed when `HISHOB_IN_CONTAINER=1` is set *and* it runs in a container. The Host check still refuses non-loopback names.
 

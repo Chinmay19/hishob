@@ -180,8 +180,21 @@ def cmd_report(argv: list[str]) -> int:
     return _make_report(txs, files, [], unmapped, args.out, args.view)
 
 
+def bind_host(env: dict | None = None, in_container: bool | None = None) -> str:
+    """127.0.0.1, always, outside a container. Inside one, loopback cannot be reached from the host, so the image sets
+    HISHOB_IN_CONTAINER=1 and listens on all of the container's interfaces; compose.yaml publishes the port on the host's
+    127.0.0.1 only, and the app still refuses any Host header that is not loopback. Both conditions are needed, so the
+    variable alone never opens the app on a normal machine."""
+    import os
+    env = os.environ if env is None else env
+    if in_container is None:
+        in_container = Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+    return "0.0.0.0" if env.get("HISHOB_IN_CONTAINER") == "1" and in_container else "127.0.0.1"
+
+
 def cmd_serve(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="hishob serve", description="Local web app. It listens on 127.0.0.1 only; there is deliberately no --host option.")
+    ap = argparse.ArgumentParser(prog="hishob serve", description="Local web app. It listens on 127.0.0.1 only; there is deliberately no --host option "
+                                 "(a container is the one exception, see bind_host).")
     _add_common(ap, False)
     ap.add_argument("--db", type=Path, default=DEFAULT_DB)
     ap.add_argument("--port", type=int, default=8000)
@@ -202,8 +215,12 @@ def cmd_serve(argv: list[str]) -> int:
             print("DEMO MODE: synthetic data in a temporary database; your real data is not used. It is deleted when you stop the app.")
         else:
             app = create_app(args.db, args.env)
-        print(f"hishob is running at http://127.0.0.1:{args.port}  (Ctrl+C to stop; reachable from this computer only)")
-        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        host = bind_host()
+        if host == "127.0.0.1":
+            print(f"hishob is running at http://127.0.0.1:{args.port}  (Ctrl+C to stop; reachable from this computer only)")
+        else:
+            print(f"hishob is running in a container on port {args.port}; publish it on 127.0.0.1 only (see compose.yaml)")
+        uvicorn.run(app, host=host, port=args.port, log_level="warning")
     finally:
         if demo:
             demo.cleanup()

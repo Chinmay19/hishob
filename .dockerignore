@@ -1,0 +1,10 @@
+# Allowlist: only the app goes into the image. Never data, exports, .env, personal rules or reports.
+*
+!pyproject.toml
+!uv.lock
+!rules.toml
+!README.md
+!LICENSE
+!examples/rules.demo.toml
+!hishob/
+hishob/**/__pycache__

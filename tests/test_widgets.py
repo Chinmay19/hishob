@@ -104,3 +104,9 @@ def test_category_trends_on_the_dashboard(demo):
     tr = w.trends(demo.analysis, eur)
     assert len(tr.tiles) == 8 and len(tr.months) == 12 and len(tr.table) == 8
     assert all(len(x.points) == 12 for x in tr.tiles)
+
+
+def test_a_month_of_net_refunds_stays_on_the_chart():
+    txs = [_spend(1, 1, "Start", day=1)] + [_spend(m, 100, "Shopping") for m in range(1, 6)] + [_spend(3, -400, "Shopping", day=20)]
+    tile = w.trends(analyse(txs), eur).tiles[0]
+    assert all(p.y <= 88 for p in tile.points)

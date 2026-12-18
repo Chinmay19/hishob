@@ -460,7 +460,7 @@ def trends(a, eur, months: int = 12, n: int = 8) -> Trends | None:
         top_v = _nice_max(max(vals))
 
         def y(v, top_v=top_v):
-            return bottom - float(v) / top_v * (bottom - top_y)
+            return bottom - max(float(v), 0.0) / top_v * (bottom - top_y)        # a month of net refunds sits on the baseline
 
         pts = [TrendPoint(left + i * step, y(v), f"{c}, {window[i].month}{' (so far)' if window[i].partial else ''}: {eur(v)}",
                           window[i].partial) for i, v in enumerate(vals)]

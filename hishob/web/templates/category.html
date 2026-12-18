@@ -28,7 +28,7 @@
         <td>{{ r.tx.account }}</td>
         <td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>
         <td class="small">{% if r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
-        <td class="nowrap"><button class="link chg" type="button">Change</button>
+        <td class="nowrap"><button class="link chg" type="button">Change</button> <span class="muted" aria-hidden="true">·</span>
           {{ track_button(r.txn_id, r.tx, track[r.txn_id], "Event & sharing") }}</td>
       </tr>
     {% endfor %}

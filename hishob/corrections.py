@@ -162,8 +162,12 @@ class _unlocked:
 def _counted(store: Store) -> dict[int, Decimal]:
     """txn id -> the amount your numbers use (your share of a shared payment), so a preview total matches the totals."""
     notes = store.annotations()
-    return {i: (-notes[i].share if i in notes and notes[i].share is not None and tx.amount < 0 else tx.amount)
-            for i, tx in store.load_with_ids()}
+    out = {}
+    for i, tx in store.load_with_ids():
+        n = notes.get(i)
+        out[i] = (Decimal(0) if n and n.repayment                     # settles what you are owed; in no total
+                  else -n.share if n and n.share is not None and tx.amount < 0 else tx.amount)
+    return out
 
 
 def _row(tx, stored: StoredLabel | None, category: str) -> dict:

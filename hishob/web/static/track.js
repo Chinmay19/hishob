@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const dlg = $("track");
   if (!dlg) return;
-  let ids = [], paid = 0, dir = "out";
+  let ids = [], paid = 0, dir = "out", category = "";
   const mode = () => document.querySelector('input[name="trmode"]:checked').value;
   const money = (x) => (x < 0 ? "-" : "") + "€" + Math.abs(x).toLocaleString("en", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
@@ -20,7 +20,8 @@
     $("trerr").textContent = "";
     const m = dir === "out" ? mode() : "all";
     const body = {txn_ids: ids, event: $("trevent").value, note: $("trnote").value, one_off: $("troneoff").checked,
-                  repayment: dir === "in" && $("trrepay").checked, share: m, people: m === "split" ? parseInt($("trpeople").value, 10) || 0 : 0};
+                  repayment: dir === "in" && $("trrepay").checked, share: m,
+                  category: $("trcatwrap").hidden || $("trcat").value.trim().toLowerCase() === category.toLowerCase() ? "" : $("trcat").value.trim(), people: m === "split" ? parseInt($("trpeople").value, 10) || 0 : 0};
     if (m === "amount") {
       const raw = $("tramount").value.trim().replace(",", ".");
       if (!/^\d+(\.\d{1,2})?$/.test(raw)) { $("trerr").textContent = "Type your share as an amount, e.g. 200 or 199.50."; return; }
@@ -43,6 +44,10 @@
     $("trevent").value = b.dataset.event || "";
     $("trnote").value = b.dataset.note || "";
     $("troneoff").checked = b.dataset.oneoff === "1";
+    $("trmore").open = b.dataset.oneoff === "1";        // tucked away unless it is (or is about to be) a one-off
+    category = b.dataset.category || "";
+    $("trcat").value = category;
+    $("trcatwrap").hidden = b.dataset.split === "1" || ids.length !== 1;   // a split payment's parts carry the categories
     $("trrepay").checked = b.dataset.repayment === "1";
     $("trshare").hidden = dir !== "out";
     $("trrepaywrap").hidden = dir !== "in";

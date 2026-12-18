@@ -296,3 +296,22 @@ form.inline input[type=date] { width: auto; }
 .partsedit { margin: 10px 0; }
 .partsedit input, .partsedit select { width: 100%; }
 #adjparts label { margin: 8px 0; }
+
+/* category trends: small multiples, one line per category in its group colour; text stays in text inks */
+.trendgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.trend { display: block; padding: 12px; border-radius: 12px; background: var(--nested); color: var(--fg); text-decoration: none; }
+.trend:hover { background: var(--fill); }
+.trendhead { display: flex; align-items: center; gap: 8px; }
+.trendhead .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.trendnums { margin: 8px 0 4px; }
+.delta.flat { background: var(--fill); color: var(--fg-subtle); }
+.chart .pt .hit { fill: transparent; }
+.chart .pt .dot { fill: var(--c); stroke: var(--nested); stroke-width: 2; }
+.chart .pt:hover .dot { r: 4.5; }
+.chart .pt.partial .dot { opacity: .45; }
+.trendaxis { display: flex; justify-content: space-between; margin-top: 2px; }
+details.numbers { margin-top: 12px; }
+details.numbers summary { cursor: pointer; color: var(--fg-subtle); font-size: 12px; }
+details.numbers .scroll { overflow-x: auto; }
+.wrap a.trend { text-decoration: none; }
+.trend:hover .nm { text-decoration: underline; }

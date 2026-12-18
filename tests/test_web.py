@@ -63,6 +63,7 @@ def test_all_demo_files_import_with_labels_and_the_dashboard_matches_the_analysi
     dash = web.client.get("/").text
     assert f"{n:,} transactions" in dash
     assert f"€{web.demo.analysis.spending:,.0f}" in dash
+    assert 'id="trends"' in dash and dash.count('class="trend g-') == 8                # category trends: top 8 tiles
 
 
 def test_unrecognised_file_is_reported_and_nothing_is_stored(web, tmp_path):

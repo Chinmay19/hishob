@@ -76,3 +76,31 @@ def test_calendar_cells_cover_whole_weeks_and_levels_follow_quantiles():
     assert cal.busiest.startswith("28 Mar")
     assert len(cal.cells) == 7 * 5 + date(2026, 3, 28).weekday() + 1          # 5 whole weeks, then Monday to the last day
     assert cal.cells[0].tip.startswith("Mon") and cal.cells[-1].tip.startswith("Sat 28 Mar")
+
+
+def _spend(month, amount, category, day=10):
+    return Transaction(date=date(2025, month, day), amount=D(-amount), account="MAIN", source="bunq", counterparty_name=category,
+                       description="", category=category, kind="spending")
+
+
+def test_category_trends_fit_full_months_and_name_the_direction():
+    txs = [_spend(1, 1, "Start", day=1)]                                          # the data starts on the 1st: January is full
+    txs += [_spend(m, 100 + 20 * m, "Groceries") for m in range(1, 7)]           # +€20 a month
+    txs += [_spend(m, 300, "Housing") for m in range(1, 7)]                      # flat
+    txs += [_spend(m, 200 - 15 * m, "Shopping") for m in range(1, 7)]            # falling
+    txs += [_spend(7, 5000, "Groceries", day=2)]                                 # July is partial: drawn, not fitted
+    t = {x.category: x for x in w.trends(analyse(txs), eur).tiles}
+    assert t["Groceries"].direction == "up" and t["Groceries"].change == f"↑ {eur(D(20))} a month"
+    assert t["Housing"].direction == "flat" and t["Housing"].change == "steady"
+    assert t["Shopping"].direction == "down" and t["Shopping"].last == D(110)
+    g = t["Groceries"]
+    assert g.points[-1].partial and not g.points[-2].partial and g.last == D(220)
+    assert g.fit.split()[1].split(",")[0] == f"{g.points[-2].x:.1f}"              # the trend line stops at the last full month
+    assert list(t)[0] == "Groceries"                                               # biggest first (the partial month counts)
+    assert w.trends(analyse(txs[:3]), eur) is None                                 # under three full months: no widget
+
+
+def test_category_trends_on_the_dashboard(demo):
+    tr = w.trends(demo.analysis, eur)
+    assert len(tr.tiles) == 8 and len(tr.months) == 12 and len(tr.table) == 8
+    assert all(len(x.points) == 12 for x in tr.tiles)

@@ -129,7 +129,8 @@ def preview(store: Store, make_classifier, c: Correction) -> Preview:
     if match is None:
         labels = store.labels()
         rows = [_row(tx, labels.get(i), category) for i, tx in chosen]
-        return Preview(len(rows), rows[:PREVIEW_ROWS], sum((tx.amount for _, tx in chosen), Decimal(0)))
+        counted = _counted(store)
+        return Preview(len(rows), rows[:PREVIEW_ROWS], sum((counted[i] for i, _ in chosen), Decimal(0)))
     labels = store.labels()
     merchant = chosen[0][1].merchant or ""
     result = reclassify(_unlocked(store, [i for i, _ in chosen], labels), make_classifier([_candidate(match, category, kind, merchant)]), dry_run=True)
@@ -138,7 +139,8 @@ def preview(store: Store, make_classifier, c: Correction) -> Preview:
     amount = {i: tx.amount for i, tx in store.load_with_ids()}
     rows = [{"date": str(ch.date), "merchant": ch.merchant, "amount": amount[ch.txn_id],
              "from": ch.old.category if ch.old else "(no label)", "to": category} for ch in hits]
-    return Preview(len(hits), rows[:PREVIEW_ROWS], sum((amount[ch.txn_id] for ch in hits), Decimal(0)))
+    counted = _counted(store)
+    return Preview(len(hits), rows[:PREVIEW_ROWS], sum((counted[ch.txn_id] for ch in hits), Decimal(0)))
 
 
 class _unlocked:
@@ -155,6 +157,13 @@ class _unlocked:
 
     def save_labels(self, items):
         raise AssertionError("a preview never writes")
+
+
+def _counted(store: Store) -> dict[int, Decimal]:
+    """txn id -> the amount your numbers use (your share of a shared payment), so a preview total matches the totals."""
+    notes = store.annotations()
+    return {i: (-notes[i].share if i in notes and notes[i].share is not None and tx.amount < 0 else tx.amount)
+            for i, tx in store.load_with_ids()}
 
 
 def _row(tx, stored: StoredLabel | None, category: str) -> dict:

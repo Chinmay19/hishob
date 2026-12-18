@@ -158,3 +158,28 @@ def test_repayments_are_never_one_off_candidates_and_the_inbox_total_uses_your_s
         events.track(s, life, [n["Hotel Lisboa"]], share=events.Share("split", 4))
         hotel = next(it for it in inbox.build(rows(s)).items if n["Hotel Lisboa"] in it.txn_ids)
         assert hotel.total == D("-200.00")
+
+
+def test_a_shared_payment_is_judged_by_your_share_everywhere_else_too(db, tmp_path):
+    from hishob import oneoffs
+    from hishob.corrections import Correction, preview
+    with Store(db) as s, Life(tmp_path / "life.db") as life:
+        n = ids_by_name(s)
+        assert n["Hotel Lisboa"] in {x.txn_id for x in oneoffs.suggest(rows(s), set(), min_amount=D(500))}
+        events.track(s, life, [n["Hotel Lisboa"]], share=events.Share("split", 4))
+        assert n["Hotel Lisboa"] not in {x.txn_id for x in oneoffs.suggest(rows(s), set(), min_amount=D(500))}
+        make = lambda extra: classifier_for(s, [], REG, [], extra)       # noqa: E731
+        assert preview(s, make, Correction("this", "Travel", [n["Hotel Lisboa"]])).total == D("-200.00")
+
+
+def test_a_repayment_is_never_proposed_as_half_of_an_internal_transfer(tmp_path):
+    from hishob import profile
+    out = tx(5, "-150", "Concert tickets")
+    back = Transaction(date=date(2026, 5, 5), amount=D("150"), account="SAVINGS", source="bunq", counterparty_name="S. Friend")
+    path = tmp_path / "f.db"
+    with Store(path) as s, Life(tmp_path / "life.db") as life:
+        s.import_file("a.csv", "a", "bunq", [out, back], REG)
+        reclassify(s, classifier_for(s, [], REG, []))
+        assert len(profile.transfer_pairs(rows(s))) == 1                  # same amount, same day, two accounts
+        events.track(s, life, [ids_by_name(s)["S. Friend"]], repayment=True)
+        assert profile.transfer_pairs(rows(s)) == []

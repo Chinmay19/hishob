@@ -43,12 +43,12 @@ def suggest(rows: list[LabelledRow], recurring_merchants: set[str], min_amount: 
     by_cat: dict[tuple[str, str], list[Decimal]] = defaultdict(list)
     for r in rows:
         if usual(r):
-            by_cat[(r.label.kind, r.label.category)].append(abs(r.tx.amount))
+            by_cat[(r.label.kind, r.label.category)].append(abs(r.tx.counted))
     out = []
     for r in rows:
         if not usual(r) or r.label.merchant in recurring_merchants:
             continue                                    # flagged rows, refunds and stray debits are not candidates
-        amount = abs(r.tx.amount)
+        amount = abs(r.tx.counted)                     # a shared hotel is judged by your share
         if amount < min_amount:
             continue
         others = list(by_cat[(r.label.kind, r.label.category)])
@@ -57,5 +57,5 @@ def suggest(rows: list[LabelledRow], recurring_merchants: set[str], min_amount: 
         if amount >= threshold:
             out.append(Suggestion(r.txn_id, f"€{amount:,.0f} is at least {factor:g}× the usual {r.label.category} amount "
                                             f"and not a recurring payment"))
-    by_amount = {r.txn_id: abs(r.tx.amount) for r in rows}
+    by_amount = {r.txn_id: abs(r.tx.counted) for r in rows}
     return sorted(out, key=lambda s: -by_amount[s.txn_id])

@@ -9,6 +9,7 @@ import hmac
 import secrets
 import tempfile
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -25,6 +26,7 @@ from .. import corrections as fixes
 from .. import inbox as needs
 from .. import integrity
 from .. import oneoffs as once
+from .. import profile as prof
 from ..accounts import AccountRegistry
 from ..analysis import EVERYTHING, HABITS, analyse
 from ..config import Settings, load_settings
@@ -71,6 +73,27 @@ class OneOffIn(BaseModel):
     one_off: bool = True
     note: str = Field("", max_length=400)
     event: str = Field("", max_length=200)
+
+
+class ProfileIn(BaseModel):
+    type: Literal["income", "transfer", "person"]
+    name: str = Field(max_length=200)
+    pattern: str = Field(max_length=200)
+    category: str = Field(max_length=200)
+    kind: Literal["spending", "income", "transfer", "investment"]
+    amount: Decimal | None = Field(None, gt=0, lt=10_000_000)
+    tolerance_pct: float = Field(10.0, ge=0, le=100)
+    day_from: int | None = Field(None, ge=1, le=31)
+    day_to: int | None = Field(None, ge=1, le=31)
+    account: str = Field("", max_length=40)
+
+
+class TargetIn(BaseModel):
+    amount: Decimal | None = Field(None, ge=0, lt=10_000_000)
+
+
+class TransferIn(BaseModel):
+    txn_ids: list[int] = Field(min_length=1, max_length=2_000)
 
 
 PAGE_SIZE = 50
@@ -150,6 +173,115 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                     one_offs=one_offs, suggestions=suggestions, notes=notes, events=sorted(set(names.values()), key=str.casefold),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
+    @app.get("/inbox")
+    def inbox_page(request: Request):
+        return page(request, "inbox.html")
+
+    @app.get("/inbox/items")
+    def inbox_items():
+        """The queue as JSON; the page builds its DOM from it with textContent only."""
+        with Store(db_path) as store:
+            rows = labelled_rows(store, classifier(settings(), store))
+            ib = needs.build(rows)
+            pairs = prof.transfer_pairs(rows)
+            categories = fixes.category_kinds(store)
+        return {
+            "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
+            "share": round(ib.share * 100, 1), "categories": categories,
+            "items": [{"key": i.key, "kind": i.kind, "merchant": i.merchant, "count": i.count, "total": eur2(i.total),
+                       "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
+                       "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],
+            "pairs": [{"key": f"pair|{p.out_id}|{p.in_id}", "txn_ids": [p.out_id, p.in_id], "date": p.date, "amount": eur2(p.amount),
+                       "from_account": p.from_account, "to_account": p.to_account} for p in pairs],
+        }
+
+    @app.post("/inbox/transfer")
+    def mark_transfer(body: TransferIn):
+        """The user says: these are moves between my own accounts. A manual (locked) label, undoable like a correction."""
+        ids = sorted(set(body.txn_ids))
+        with Store(db_path) as store:
+            known = {i for i, _ in store.load_with_ids()}
+            if not set(ids) <= known:
+                raise HTTPException(422, "Some of these transactions no longer exist; reload the page.")
+            prev = store.labels()
+            if any(prev[i].locked for i in ids if i in prev):          # a stale page must not overwrite a label set by hand
+                raise HTTPException(409, "One of these already has a label you set by hand; reload the page.")
+            store.set_manual_labels(ids, prof.TRANSFER, prof.INTERNAL, prof.INTERNAL)
+        app.state.last = {"token": secrets.token_urlsafe(12), "restore": [(i, prev.get(i)) for i in ids]}
+        return {"lines": [f"{len(ids)} transaction{'s' if len(ids) != 1 else ''} marked as a move between your own accounts."],
+                "undo": app.state.last["token"]}
+
+    def _reclassified(store: Store, s: Settings | None, only_reason: str | None = None) -> list[str]:
+        return reclassify(store, classifier(s, store), only_reason=only_reason).describe()
+
+    @app.get("/profile")
+    def profile_page(request: Request):
+        s = settings()
+        with Store(db_path) as store:
+            items = store.profile_items()
+            target = store.investing_target()
+            rows = labelled_rows(store, classifier(s, store))
+            categories = fixes.category_kinds(store)
+        with Life(life_path) as life:
+            people = life.people()
+        used = {}
+        for r in rows:
+            if r.label.reason.startswith("context:"):
+                used[r.label.reason] = used.get(r.label.reason, 0) + 1
+        return page(request, "profile.html", items=[(it, used.get(f"context:{it.id}", 0), people.get(it.person_id, "")) for it in items],
+                    target=target, investing=prof.investing_by_month(rows, target),
+                    running=bool(rows) and max(r.tx.date for r in rows).strftime("%Y-%m") == date.today().strftime("%Y-%m"), categories=sorted(categories, key=str.casefold),
+                    accounts=sorted({r.tx.account for r in rows if r.tx.account}))
+
+    @app.post("/profile/items")
+    def profile_add(body: ProfileIn):
+        try:
+            name, pattern, category = prof.validate(body.type, body.name, body.pattern, body.category, body.kind, body.amount,
+                                                    body.tolerance_pct, body.day_from, body.day_to)
+        except prof.ProfileError as e:
+            raise HTTPException(422, str(e)) from None
+        s = settings()
+        if body.account:
+            with Store(db_path) as store:
+                if body.account not in {tx.account for _, tx in store.load_with_ids()}:
+                    raise HTTPException(422, "Unknown account.")
+        person_id = None
+        if body.type == "person":
+            try:
+                with Life(life_path) as life:
+                    person_id = life.create_person(name)
+            except LifeError as e:
+                raise HTTPException(422, str(e)) from None
+        with Store(db_path) as store:
+            store.add_profile_item(body.type, name, pattern, category, body.kind, body.amount, body.tolerance_pct,
+                                   body.day_from, body.day_to, body.account, person_id)
+            return {"lines": _reclassified(store, s)}
+
+    @app.post("/profile/items/{item_id}/delete")
+    def profile_delete(item_id: int):
+        s = settings()
+        with Store(db_path) as store:
+            if item_id not in {it.id for it in store.profile_items()}:
+                raise HTTPException(404, "No such profile item.")
+            store.delete_profile_item(item_id)
+            return {"lines": _reclassified(store, s, only_reason=f"context:{item_id}")}
+
+    @app.post("/profile/target")
+    def profile_target(body: TargetIn):
+        amount = body.amount if body.amount else None
+        if amount is not None and amount != amount.quantize(Decimal("0.01")):
+            raise HTTPException(422, "Give the target in euros and cents.")
+        with Store(db_path) as store:
+            store.set_investing_target(amount)
+        return {"lines": ["Investing target saved." if amount else "Investing target removed."]}
+
+    @app.get("/profile.toml")
+    def profile_export():
+        with Store(db_path) as store:
+            text = prof.to_toml(store.profile_items(), store.investing_target())
+        return PlainTextResponse(text, media_type="application/toml",
+                                 headers={"Content-Disposition": 'attachment; filename="hishob-profile.toml"'})
+
     @app.post("/oneoffs")
     def set_one_off(body: OneOffIn):
         try:
@@ -177,24 +309,6 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         with Store(db_path) as store:
             rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.txn_id in ids]
         return page(request, "event.html", event=ev, rows=rows, total=sum((r.tx.amount for r in rows), Decimal(0)))
-
-    @app.get("/inbox")
-    def inbox_page(request: Request):
-        return page(request, "inbox.html")
-
-    @app.get("/inbox/items")
-    def inbox_items():
-        """The queue as JSON; the page builds its DOM from it with textContent only."""
-        with Store(db_path) as store:
-            ib = needs.build(labelled_rows(store, classifier(settings(), store)))
-            categories = fixes.category_kinds(store)
-        return {
-            "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
-            "share": round(ib.share * 100, 1), "categories": categories,
-            "items": [{"key": i.key, "kind": i.kind, "merchant": i.merchant, "count": i.count, "total": eur2(i.total),
-                       "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
-                       "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],
-        }
 
     @app.get("/category/{name:path}")
     def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):
@@ -253,7 +367,11 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             raise HTTPException(409, "Nothing to undo (only the last change can be undone).")
         s = settings()
         with Store(db_path) as store:
-            fixes.undo(store, lambda extra: classifier(s, store, extra), last["applied"])
+            if "restore" in last:                                  # a transfer confirm: put each label back as it was
+                for txn_id, prev in last["restore"]:
+                    store.restore_label(txn_id, prev)
+            else:
+                fixes.undo(store, lambda extra: classifier(s, store, extra), last["applied"])
         app.state.last = None
         return {"ok": True}
 

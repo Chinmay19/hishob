@@ -80,6 +80,12 @@ merchant = "Some Shop"         # optional tidy name
 # kind = "income"|"investment"|"spending" (default) ; direction = "in"|"out" ; sources = ["amex"]
 ```
 
+In the web app, the **Profile** page holds what is normal for you: income sources, recurring transfers and people you pay,
+each matched by text and optionally an expected amount (± a tolerance) and days of the month. Rules come first; a profile
+item labels what they leave over (reason `context:<id>`). Manual labels are never changed. The page also tracks a monthly
+investing target and exports the profile as TOML for a backup. The **Inbox** asks about large bank transfers nothing
+explained, and proposes pairs of equal in- and outflows between your accounts as internal transfers (one click to confirm).
+
 ## Privacy
 
 - `.env`, `csvfiles/`, `demo/`, `reports/`, `rules.local.toml`, databases and PDFs are gitignored (the only PDF allowed is the synthetic `docs/sample-report.pdf`).

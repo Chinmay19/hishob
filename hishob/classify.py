@@ -113,6 +113,7 @@ class Classifier:
     rules: list[Rule]
     registry: AccountRegistry
     owner_names: list[str] = field(default_factory=list)
+    profile: list = field(default_factory=list)      # B4 context items (duck-typed: .matches(tx), .label())
 
     def __post_init__(self):
         self._owners = {_norm_name(n) for n in self.owner_names if _norm_name(n)}
@@ -132,11 +133,16 @@ class Classifier:
                 merchant = rule.merchant or _fallback_merchant(tx)
                 return Label(rule.kind, rule.category, merchant, f"rule:{rule.ref or rule.origin}", CONF_RULE)
 
-        # 3. transfer to someone with your own name (account not listed in .env)
+        # 3. your context profile: income sources, recurring transfers, people you pay
+        for item in self.profile:
+            if item.matches(tx):
+                return item.label()
+
+        # 4. transfer to someone with your own name (account not listed in .env)
         if tx.source != "amex" and _norm_name(tx.counterparty_name) in self._owners:
             return Label(TRANSFER, "Internal transfer", tx.counterparty_name, "owner-name", CONF_OWNER_NAME)
 
-        # 4. defaults
+        # 5. defaults
         merchant = _fallback_merchant(tx)
         if tx.amount < 0 or tx.source == "amex":
             return Label(SPENDING, "Uncategorised", merchant, "default", CONF_DEFAULT)

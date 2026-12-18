@@ -14,7 +14,9 @@
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(SALT + "|" + text));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  let data = {items: [], categories: {}};
+  const KINDS = {"uncategorised": "Uncategorised", "unclear-income": "Unclear income",
+                 "ambiguous-transfer": "Large bank transfer: to a person, your own account, or a purchase?"};
+  let data = {items: [], pairs: [], categories: {}};
   let current = null;
   let toastTimer = null;
 
@@ -55,6 +57,30 @@
     $("laterbox").hidden = parked.length === 0;
     $("later").replaceChildren(...parked.map((i) => row(i, false, true)));
     current = open[0] || null;
+    const pairs = (data.pairs || []).filter((p) => !skip.has(p.key));
+    $("pairbox").hidden = pairs.length === 0;
+    $("pairs").replaceChildren(...pairs.map(pairRow));
+  }
+
+  function pairRow(p) {
+    const li = el("li", "item pair");
+    li.append(el("span", "", `${p.date} · ${p.amount} from ${p.from_account} to ${p.to_account}`));
+    const acts = el("div", "acts");
+    const ok = el("button", "btn small-btn", "Confirm transfer"); ok.type = "button";
+    ok.addEventListener("click", () => transfer(p.txn_ids));
+    const no = el("button", "link", "not a transfer"); no.type = "button";
+    no.addEventListener("click", () => park(p, sessionStorage, SKIP));
+    acts.append(ok, no);
+    li.append(acts);
+    return li;
+  }
+
+  async function transfer(ids) {
+    if (busy) return;
+    busy = true;
+    try { const out = await post("/inbox/transfer", {txn_ids: ids}); await refresh(); toast(out.lines, out.undo); }
+    catch (e) { toast([e.message]); }
+    finally { busy = false; }
   }
 
   function row(i, active, parked) {
@@ -62,7 +88,7 @@
     const top = el("div", "itemhead");
     top.append(el("strong", "", i.merchant), el("span", "num " + (i.total.startsWith("-") ? "neg" : ""), i.total));
     const meta = el("div", "muted small",
-      `${i.kind === "uncategorised" ? "Uncategorised" : "Unclear income"} · ${i.count} transaction${i.count === 1 ? "" : "s"} · ${i.first === i.last ? i.first : i.first + " to " + i.last}`);
+      `${KINDS[i.kind] || i.kind} · ${i.count} transaction${i.count === 1 ? "" : "s"} · ${i.first === i.last ? i.first : i.first + " to " + i.last}`);
     const sample = el("div", "muted small", i.sample);
     const sugg = el("div", "suggest");
     i.suggestions.forEach((c, n) => {
@@ -76,6 +102,7 @@
     const acts = el("div", "acts");
     const mk = (label, fn) => { const b = el("button", "link", label); b.type = "button"; b.addEventListener("click", fn); return b; };
     acts.append(other, mk("r rule…", () => openRule(i)));
+    if (i.kind === "ambiguous-transfer") acts.append(mk("t my own account", () => transfer(i.txn_ids)));
     if (parked) acts.append(mk("back to queue", () => { const s = load(localStorage, LATER); s.delete(i.key); save(localStorage, LATER, s); render(); }));
     else acts.append(mk("n skip", () => park(i, sessionStorage, SKIP)), mk("l later", () => park(i, localStorage, LATER)));
     li.append(top, meta, sample, sugg, acts);
@@ -133,13 +160,15 @@
     else if (ev.key === "n") park(current, sessionStorage, SKIP);
     else if (ev.key === "l") park(current, localStorage, LATER);
     else if (ev.key === "r") { ev.preventDefault(); openRule(current); }
+    else if (ev.key === "t" && current.kind === "ambiguous-transfer") transfer(current.txn_ids);
   });
 
   async function refresh() {
     const res = await fetch("/inbox/items");
     data = await res.json();
-    for (const i of data.items) i.key = await hash(i.key);
-    const live = new Set(data.items.map((i) => i.key));
+    data.pairs = data.pairs || [];
+    for (const i of [...data.items, ...data.pairs]) i.key = await hash(i.key);
+    const live = new Set([...data.items, ...data.pairs].map((i) => i.key));
     for (const [store, k] of [[sessionStorage, SKIP], [localStorage, LATER]]) save(store, k, new Set([...load(store, k)].filter((h) => live.has(h))));
     render();
   }

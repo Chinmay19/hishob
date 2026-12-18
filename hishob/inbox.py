@@ -4,7 +4,8 @@ Items are grouped per counterparty name (the thing a merchant rule matches), els
 clears the whole group:
   * uncategorised spending, largest total first;
   * unclear income: an income label below LOW_CONFIDENCE (nothing matched, so it fell back to "Other income").
-Locked (manual) labels never appear. Ambiguous transfers join the queue with the context profile (B4).
+  * ambiguous transfers (B4): a large outgoing bank transfer nothing explained; to a person, your own account, or a purchase?
+Locked (manual) labels never appear. Transfer pairs (B4) are proposed next to the queue, see `profile.transfer_pairs`.
 
 Suggestions: categories of already-labelled transactions that share words with the item (each word weighted by how
 specific it is to a category), then the most used categories of the same kind.
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from .models import INCOME, SPENDING
+from .profile import is_ambiguous_transfer
 from .reclassify import LabelledRow
 
 LOW_CONFIDENCE = 0.6
@@ -34,7 +36,7 @@ def words(*texts: str) -> set[str]:
 @dataclass
 class Item:
     key: str                       # stable id of the group on the page (kind + merchant)
-    kind: str                      # "uncategorised" | "unclear-income"
+    kind: str                      # "uncategorised" | "unclear-income" | "ambiguous-transfer"
     merchant: str
     count: int
     total: Decimal                 # signed sum
@@ -61,6 +63,8 @@ class Inbox:
 def _needs_attention(r: LabelledRow) -> str | None:
     if r.locked:
         return None
+    if is_ambiguous_transfer(r.tx, r.label):
+        return "ambiguous-transfer"
     if r.label.kind == SPENDING and r.label.category == UNCATEGORISED:
         return "uncategorised"
     if r.label.kind == INCOME and r.label.confidence < LOW_CONFIDENCE:
@@ -104,7 +108,7 @@ def build(rows: list[LabelledRow]) -> Inbox:
     items = []
     for key, rs in groups.items():
         what = key.split("|", 1)[0]
-        kind = SPENDING if what == "uncategorised" else INCOME
+        kind = INCOME if what == "unclear-income" else SPENDING
         example = max(rs, key=lambda r: (bool(r.tx.counterparty_name.strip()), abs(r.tx.amount), r.txn_id))
         ds = sorted(r.tx.date for r in rs)
         gw = set().union(*(words(r.label.merchant, r.tx.counterparty_name, r.tx.description) for r in rs))
@@ -114,6 +118,7 @@ def build(rows: list[LabelledRow]) -> Inbox:
             first=str(ds[0]), last=str(ds[-1]), sample=example.tx.description[:120],
             suggestions=_suggest(gw, kind, index[kind], [c for c, _ in usage[kind].most_common()],
                                  UNCATEGORISED if kind == SPENDING else example.label.category)))
-    items.sort(key=lambda i: (i.kind != "uncategorised", -abs(i.total), i.merchant))
-    unc = -sum((i.total for i in items if i.kind == "uncategorised"), Decimal(0))
+    order = {"uncategorised": 0, "ambiguous-transfer": 1, "unclear-income": 2}
+    items.sort(key=lambda i: (order[i.kind], -abs(i.total), i.merchant))
+    unc = -sum((i.total for i in items if i.kind != "unclear-income"), Decimal(0))     # an ambiguous transfer is uncategorised too
     return Inbox(items, unc, spending)

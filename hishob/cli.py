@@ -40,6 +40,8 @@ def _load_env(path: Path):
     except FileNotFoundError as e:
         print(e, file=sys.stderr)
         return None
+    for w in settings.warnings:
+        print(f"Warning: {w}", file=sys.stderr)
     if not settings.registry:
         print(f"Warning: no ACCOUNT_* entries in {path}; transfers between your own accounts cannot be recognised.", file=sys.stderr)
     return settings
@@ -53,9 +55,9 @@ def _rules(extra: list[Path]):
     return load_rules(rule_files + [ROOT / "rules.toml"])   # personal rules first so they win
 
 
-def _make_report(txs, files, unrecognised, unmapped, out: Path | None) -> int:
+def _make_report(txs, files, unrecognised, unmapped, out: Path | None, view: str = "everything") -> int:
     """`txs` must already carry kind / category / merchant."""
-    analysis = analyse(txs, files, unrecognised, unmapped)
+    analysis = analyse(txs, files, unrecognised, unmapped, view=view)
     out = out or ROOT / "reports" / f"spending-report-{date.today():%Y-%m-%d}.pdf"
     build_pdf(analysis, out)
     # Console output is deliberately aggregate-only: file names and counts, never transaction content.
@@ -158,6 +160,8 @@ def cmd_report(argv: list[str]) -> int:
     ap.add_argument("--rules", "-r", type=Path, action="append", default=[])
     ap.add_argument("--from", dest="date_from", type=_date)
     ap.add_argument("--to", dest="date_to", type=_date)
+    ap.add_argument("--view", choices=["everything", "habits"], default="everything",
+                    help="habits: leave out the transactions you marked one-off (they are still listed)")
     args = ap.parse_args(argv)
     if not args.db.is_file():
         print(f"No database at {args.db}. Run:  python -m hishob import --input <folder> --env <file>", file=sys.stderr)
@@ -173,7 +177,7 @@ def cmd_report(argv: list[str]) -> int:
         return 1
     if unlabelled:
         print(f"  {unlabelled} transactions have no stored label yet and were classified on the fly; run `reclassify` to save them.")
-    return _make_report(txs, files, [], unmapped, args.out)
+    return _make_report(txs, files, [], unmapped, args.out, args.view)
 
 
 def cmd_serve(argv: list[str]) -> int:

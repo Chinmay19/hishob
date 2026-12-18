@@ -116,7 +116,8 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
     # ------------------------------------------------------------ overview
     s += [Paragraph("Spending report", H1),
           Paragraph(esc(f"{a.start:%d %b %Y} – {a.end:%d %b %Y}  ·  {a.n_transactions:,} transactions  ·  "
-                        f"{len({f.source for f in a.files})} sources  ·  generated {a.generated:%d %b %Y}"), SUB),
+                        f"{len({f.source for f in a.files})} sources  ·  generated {a.generated:%d %b %Y}"
+                        + ("  ·  Habits view: one-offs left out" if a.view == "habits" else "")), SUB),
           Spacer(1, 10), _kpi(a), Spacer(1, 8)]
     s.append(Paragraph("Key observations", H2))
     for o in a.observations:
@@ -124,6 +125,16 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
     s.append(Paragraph(esc("Internal transfers between your own accounts and credit-card repayments are excluded from "
                            "income and spending, so nothing is counted twice. * = partial month (data does not cover it fully); "
                            "partial months are shaded in charts and left out of monthly averages."), SMALL))
+    if a.one_offs:
+        rows = [[f"{t.date:%d %b %Y}", t.merchant, t.category, eur(t.amount)] for t in a.one_offs]
+        s.append(KeepTogether([
+            Paragraph("One-offs", H2),
+            Paragraph(esc(f"{len(a.one_offs)} transactions you marked one-off: {eur(a.one_off_spending)} spending"
+                          + (f", {eur(a.one_off_income)} income" if a.one_off_income else "")
+                          + (". They are left out of every number in this report." if a.view == "habits"
+                             else ". They are included in the numbers above; the Habits view leaves them out.")), SMALL),
+            Spacer(1, 3),
+            _table(["Date", "Merchant", "Category", "Amount"], rows, [2.6 * cm, CONTENT_W - 10.1 * cm, 4.5 * cm, 3 * cm], {3})]))
 
     # --------------------------------------------------------- monthly flow
     s.append(Paragraph("Monthly cash flow", H2))

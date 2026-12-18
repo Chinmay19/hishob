@@ -287,6 +287,19 @@ class Store:
                 "reason=excluded.reason, confidence=excluded.confidence, locked=excluded.locked, updated_at=excluded.updated_at",
                 (txn_id, lab.kind, lab.category, lab.merchant, lab.reason, lab.confidence, int(prev.locked), now))
 
+    # ------------------------------------------------------------ annotations (B3)
+    def annotations(self) -> dict[int, tuple[bool, str]]:
+        """txn id -> (one-off, note), for annotated transactions only."""
+        return {r["txn_id"]: (bool(r["one_off"]), r["note"]) for r in self.conn.execute("SELECT * FROM annotations")}
+
+    def set_one_off(self, txn_ids: list[int], one_off: bool, note: str = "") -> None:
+        with self.conn:
+            self.conn.executemany(
+                "INSERT INTO annotations(txn_id, one_off, note) VALUES (?,?,?) "
+                "ON CONFLICT(txn_id) DO UPDATE SET one_off = excluded.one_off, note = excluded.note",
+                [(i, int(one_off), note) for i in txn_ids])
+            self.conn.execute("DELETE FROM annotations WHERE one_off = 0 AND event = '' AND note = ''")
+
     # ------------------------------------------------------------ rules made in the app
     def user_rules(self) -> list[Rule]:
         """Rules created in the app, newest first. They are checked before the rules in rules.toml."""

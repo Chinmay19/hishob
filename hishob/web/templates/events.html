@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Events · hishob{% endblock %}
+{% block main %}
+<h1>Events</h1>
+<section class="card">
+  {% if events %}
+  <table><thead><tr><th>Event</th><th>When</th><th class="num">Transactions</th></tr></thead>
+  <tbody>{% for e, n in events %}<tr><td><a href="/events/{{ e.id }}">{{ e.name }}</a></td><td>{{ e.date_from or "" }}{% if e.date_to %} to {{ e.date_to }}{% endif %}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="muted">No events yet. Mark a transaction one-off and give it an event (e.g. "Lisbon trip") to group it here.</p>{% endif %}
+</section>
+{% endblock %}

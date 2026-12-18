@@ -75,7 +75,7 @@ A purely on-device splitter would be more private for friends but could never li
 | A4 | Local web app shell + import page | **P0** | M | A1 |
 | B1 | Category drill-down with inline correction | **P1** | M | A2, A4 |
 | B2 | ~~Uncategorised inbox, "make a rule", live re-analysis~~ **done** | **P1** | M | B1 |
-| B3 | One-off marking, "habits" vs "everything" view | **P1** | S-M | A2, A4 |
+| B3 | ~~One-off marking, "habits" vs "everything" view~~ **done** | **P1** | S-M | A2, A4 |
 | B4 | Context profile (income, investing, recurring transfers) feeding the classifier | **P1** | M | A2 |
 | B5 | ~~Integrity checks (balance chain, card reconciliation, unmapped accounts)~~ **done** | **P1** | S | A1 |
 | C1 | Web dashboard (parity with PDF) + month-over-month trends | P2 | M | A4 |
@@ -89,7 +89,7 @@ A purely on-device splitter would be more private for friends but could never li
 | E2 | Email ingestion (forward CSVs to a mailbox) | P3 | M | E1 |
 | E3 | Report delivery (email / Google Drive) | P3 | S-M | E1, C2 |
 | E4 | Budgets, cash-flow forecast, net worth | P3 | M | C1 |
-| G1 | Shared core: people, events, links (built as part of B3/B4, not retrofitted) | **P1** | S-M | A4 |
+| G1 | ~~Shared core: people, events, links (built as part of B3/B4, not retrofitted)~~ **done (minimal)** | **P1** | S-M | A4 |
 | G2 | Trips module: group expenses, splits, settlements | Suite | L | G1 |
 | G3 | Trip ↔ Finance links: "my share" accounting, receivables, settlement matching | Suite | M | G2, B3 |
 | G4 | Pantry module: items, stock levels, expiry, shopping list | Suite | L | G1 |
@@ -241,7 +241,9 @@ A queue of "needs attention" items: uncategorised spending (largest first), low-
 - Header counter: "23 items · €1,240 uncategorised (8% of spending)", ticking down as you work.
 - Skipped items stay skipped for the session; "Not sure" parks them in a *Review later* list.
 
-## G1. Shared core: people, events, links (P1, S-M, built together with B3 and B4)
+## G1. Shared core: people, events, links (P1, S-M, built together with B3 and B4) — DONE (minimal)
+
+**Result:** `hishob/core/` with its own `life.db` and migrations; `Life` service API (events, links). People get their first use with B4.
 
 The one place where the suite's seams are decided, so it must exist before B3/B4 rather than after:
 - `people(id, display_name, notes)`; B4's "people I transfer to" are rows here, with optional counterparty hashes stored on the **finance** side only.
@@ -250,7 +252,9 @@ The one place where the suite's seams are decided, so it must exist before B3/B4
 - Each is exposed through a service interface so `finance` never queries `life.db` tables directly.
 **Done when:** a finance one-off can be attached to an event and the event shows its linked transactions, with no module reaching into another's tables.
 
-## B3. One-offs (P1, S-M)
+## B3. One-offs (P1, S-M) — DONE
+
+**Result:** `hishob/oneoffs.py`; flag + note in `annotations`, event via a core link; dashboard toggle, one-offs panel, suggestions, `report --view habits`.
 
 **Problem:** a €1,160 flight or an €8,900 gift distorts averages and "habits".
 - Any transaction can be flagged **one-off**, with optional **event** (a core event, see G1, e.g. "Lisbon trip") and a note. Several transactions can share an event.

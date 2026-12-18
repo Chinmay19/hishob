@@ -32,7 +32,7 @@ def test_widgets_on_the_demo(demo):
     k = {x.key: x for x in w.kpis(a, eur)}
     assert k["spending"].value == eur(a.spending) and k["spending"].spark
     assert k["spending"].trend == "up" and k["spending"].good is False          # more spending is not good
-    assert k["savings"].delta.endswith("vs Oct")
+    assert k["savings"].delta.startswith("Nov ") and k["savings"].delta.endswith("vs Oct")   # names both months
 
     cf = w.cashflow(a, eur)
     assert len(cf.bars) == 12 and all(b.income_d for b in cf.bars) and cf.bars[-1].partial
@@ -73,4 +73,6 @@ def test_calendar_cells_cover_whole_weeks_and_levels_follow_quantiles():
     cal = w.calendar(rows, analyse([r.tx for r in rows]), eur, habits=False, weeks=6)
     levels = {c.level for c in cal.cells}
     assert levels == {0, 1, 2, 3, 4, 5}
-    assert cal.busiest.startswith("28 Mar") and len(cal.cells) % 7 in range(7)
+    assert cal.busiest.startswith("28 Mar")
+    assert len(cal.cells) == 7 * 5 + date(2026, 3, 28).weekday() + 1          # 5 whole weeks, then Monday to the last day
+    assert cal.cells[0].tip.startswith("Mon") and cal.cells[-1].tip.startswith("Sat 28 Mar")

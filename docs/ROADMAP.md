@@ -91,7 +91,7 @@ A purely on-device splitter would be more private for friends but could never li
 | E4 | Budgets, cash-flow forecast, net worth | P3 | M | C1 |
 | G1 | ~~Shared core: people, events, links (built as part of B3/B4, not retrofitted)~~ **done (minimal)** | **P1** | S-M | A4 |
 | G2 | Trips module: group expenses, splits, settlements | Suite | L | G1 |
-| G3 | Trip ↔ Finance links: "my share" accounting, receivables, settlement matching | Suite | M | G2, B3 |
+| G3 | Trip ↔ Finance links: "my share" accounting, receivables, settlement matching — **minimal done on events** (no trips module yet) | Suite | M | G2, B3 |
 | G4 | Pantry module: items, stock levels, expiry, shopping list | Suite | L | G1 |
 | G5 | Pantry ↔ Finance link + unified "Today" home screen | Suite | M | G4, C1 |
 | G6 | Guest access to a trip via capability link (guest profile of the server) | Suite, with E1 | M | G2, E1 |
@@ -342,6 +342,12 @@ Public repo checklist: A0 passed, no real data anywhere in history, demo data on
 - **Done when:** a 5-person, 3-currency synthetic trip settles to zero in at most 4 transfers.
 
 ### G3. Trip ↔ Finance links (M)
+**Minimal version done (without G2):** on any event, not only trips. An event no longer implies a one-off (a trip is part of your
+lifestyle); a payment can be shared (even split or fixed share; only your share counts); an incoming payment can be marked a
+repayment (settles the receivable, never income). Stored in `annotations.share_cents` / `annotations.repayment` (migration 0005);
+event membership stays in `life.db`. The done-when below is a test (`tests/test_shared.py`). Still open: per-person balances,
+proposing a repayment automatically from a known person, one transfer covering several events, flagging long-open receivables.
+
 - On a trip, "link bank transaction": pick from Finance transactions in the trip's date range, mapped to a trip expense.
 - **My-share accounting:** a linked transaction contributes only my share to Finance spending; the remainder is a **receivable** from the trip's members until settled.
 - **Settlement matching:** an incoming transfer from a trip member is proposed as the settlement for that balance (confirm in one click) and is then not counted as income.

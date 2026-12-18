@@ -24,6 +24,8 @@ UNITS = ("eur", "fx", "pct", "rest")
 KINDS = (SPENDING, INVESTMENT, TRANSFER)
 MAX_PARTS = 5
 MAX_TEXT = 80
+MAX_AMOUNT = Decimal(10_000_000)                 # euros, or units of the foreign currency
+MIN_RATE, MAX_RATE = Decimal("0.0001"), Decimal(1_000_000)
 
 
 class SplitError(ValueError):
@@ -75,6 +77,12 @@ class SplitRule:
 
     def split(self, tx: Transaction) -> list[Piece]:
         """The pieces of `tx`, adding up exactly to what was paid. Raises SplitError if the fixed parts do not fit."""
+        try:
+            return self._split(tx)
+        except ArithmeticError:                         # never let one odd value break every page
+            raise SplitError("These parts cannot be worked out for this payment.") from None
+
+    def _split(self, tx: Transaction) -> list[Piece]:
         paid = -tx.amount
         pieces, rest = [], None
         for p in self.parts:
@@ -111,8 +119,8 @@ def _dec(v, what: str) -> Decimal:
         d = Decimal(str(v).replace(",", ".").strip())
     except (InvalidOperation, ValueError):
         raise SplitError(f"{what} must be a number.") from None
-    if not d.is_finite():
-        raise SplitError(f"{what} must be a number.")
+    if not d.is_finite() or abs(d) > MAX_AMOUNT:
+        raise SplitError(f"{what} must be a number up to {MAX_AMOUNT:,}.")
     return d
 
 
@@ -157,8 +165,8 @@ def validate_rate(day: str, rate) -> tuple[date, Decimal]:
     except (TypeError, ValueError):
         raise SplitError("The date is yyyy-mm-dd.") from None
     r = _dec(rate, "The rate")
-    if r <= 0:
-        raise SplitError("The rate is above zero (units of the currency per 1 euro).")
+    if not MIN_RATE <= r <= MAX_RATE:
+        raise SplitError(f"The rate is between {MIN_RATE} and {MAX_RATE:,} (units of the currency per 1 euro).")
     return d, r
 
 
@@ -206,10 +214,10 @@ def pieces_from_json(text: str) -> list[Piece]:
 def pieces_for(tx: Transaction, txn_id: int, rules: list[SplitRule], manual: dict[int, list[Piece]]) -> tuple[list[Piece] | None, SplitRule | None]:
     """(pieces, rule) for one payment: a manual split first, else the first matching rule. Shared payments and
     repayments are never split (their money is already divided another way)."""
-    if txn_id in manual:
-        return manual[txn_id], None
     if tx.share is not None or tx.repayment:
         return None, None
+    if txn_id in manual:
+        return manual[txn_id], None
     for rule in rules:
         if rule.matches(tx):
             try:

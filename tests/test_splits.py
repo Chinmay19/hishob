@@ -182,3 +182,18 @@ def test_web_split_rule_rates_adjust_category_page_export_and_delete(web, db):
     assert client.post("/splits/1/delete", json={}, headers=h).status_code == 200
     assert "<strong>Money to India</strong>" not in client.get("/profile").text
     assert client.post("/splits", json=body).status_code == 403                                   # CSRF
+
+
+def test_odd_numbers_are_refused_not_crashing_and_counts_stay_per_bank_transaction(db):
+    for rate in ("0.00000001", "1e30", "NaN"):
+        with pytest.raises(splits.SplitError):
+            splits.validate_rate("2026-01-01", rate)
+    with pytest.raises(splits.SplitError):
+        splits.validate_manual(tx(1, "-1000", "Wise"), [{"name": "a", "kind": "spending", "category": "A", "amount": "1e30"},
+                                                        {"name": "b", "kind": "spending", "category": "B", "amount": "1"}])
+    tiny = splits.SplitRule(1, "x", "wise", splits.validate_parts(PARTS, "INR"), "", "INR", ((date(2026, 1, 1), D("1E-30")),))
+    assert splits.pieces_for(tx(1, "-1000", "Wise"), 1, [tiny], {}) == (None, tiny)       # a stored odd rate: no crash
+    with Store(db) as s:
+        before = analyse([r.tx for r in rows(s)]).n_transactions
+        add_rule(s)
+        assert analyse([r.tx for r in rows(s)]).n_transactions == before

@@ -122,6 +122,28 @@ from their keyed hashes, so the original CSVs are not needed, and nothing is dup
 One exception: an account you add as a plain number (no IBAN) is only linked to rows that list it as an IBAN when you
 import those CSVs again, because the IBAN cannot be worked out from the plain number.
 
+### Run a stable copy in Docker (optional)
+
+`compose.yaml` builds the app from the `main` branch on GitHub, never from your working copy, so you can keep a stable
+version running while you change the code. It mounts `data/`, `.env` and `rules.local.toml` from `HISHOB_DIR`
+(default: the folder that holds `compose.yaml`). The image itself contains only the app (see `.dockerignore`).
+
+```bash
+docker compose up -d --build        # start, and update to the latest main
+open http://127.0.0.1:8100          # this computer only: the port is published on 127.0.0.1
+docker compose logs -f              # what it is doing
+docker compose down                 # stop
+```
+
+- **One app per database.** Do not run `serve` on the same `data/` while the container is running.
+- **Back up `data/` before updating** (copy the folder, `.secret` included). A newer `main` may migrate the database, and an
+  older version then refuses to open it.
+- `.env` and `rules.local.toml` must exist (`rules.local.toml` may be empty), or Docker mounts an empty folder in their place.
+- On Linux, make `data/` writable for the container's user: `sudo chown -R 10001 data` (Docker Desktop on a Mac needs nothing).
+- Compose gives the app a network of its own; do not attach other containers to it (the app has no login).
+- Inside the container the app listens on all of the container's interfaces; this is the only exception to "loopback only",
+  allowed when `HISHOB_IN_CONTAINER=1` is set *and* it runs in a container. The Host check still refuses non-loopback names.
+
 ## Tests
 
 ```bash

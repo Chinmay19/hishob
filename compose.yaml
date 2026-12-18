@@ -1,0 +1,22 @@
+# Run a "prod" hishob from the main branch on GitHub, separate from any working copy.
+#   docker compose up -d --build      first start, and to update to the latest main
+#   open http://127.0.0.1:8100
+# HISHOB_DIR is the folder that holds data/, .env and rules.local.toml (default: next to this file).
+services:
+  hishob:
+    build:
+      context: https://github.com/Chinmay19/hishob.git#main
+    image: hishob:prod
+    container_name: hishob-prod
+    ports:
+      - "127.0.0.1:${HISHOB_PORT:-8100}:8000"        # this computer only; never 0.0.0.0
+    volumes:
+      - ${HISHOB_DIR:-.}/data:/data                  # hishob.db, life.db, .secret (read-write)
+      - ${HISHOB_DIR:-.}/.env:/config/.env:ro
+      - ${HISHOB_DIR:-.}/rules.local.toml:/app/rules.local.toml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

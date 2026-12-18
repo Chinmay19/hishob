@@ -28,6 +28,7 @@ from .. import inbox as needs
 from .. import integrity
 from .. import oneoffs as once
 from .. import profile as prof
+from .. import splits as spl
 from ..accounts import AccountRegistry
 from ..analysis import EVERYTHING, HABITS, analyse
 from ..config import Settings, load_settings
@@ -97,6 +98,25 @@ class ProfileIn(BaseModel):
     day_from: int | None = Field(None, ge=1, le=31)
     day_to: int | None = Field(None, ge=1, le=31)
     account: str = Field("", max_length=40)
+
+
+class SplitIn(BaseModel):
+    name: str = Field(max_length=200)
+    pattern: str = Field(max_length=200)
+    account: str = Field("", max_length=40)
+    currency: str = Field("", max_length=10)
+    rate: str = Field("", max_length=30)                 # units of the currency per 1 EUR (optional)
+    rate_from: str = Field("", max_length=10)            # yyyy-mm-dd
+    parts: list[dict] = Field(min_length=1, max_length=10)
+
+
+class RateIn(BaseModel):
+    rate: str = Field(max_length=30)
+    rate_from: str = Field(max_length=10)
+
+
+class ManualSplitIn(BaseModel):
+    parts: list[dict] | None = Field(None, max_length=10)     # None: back to the rule
 
 
 class TargetIn(BaseModel):
@@ -250,10 +270,85 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         for r in rows:
             if r.label.reason.startswith("context:"):
                 used[r.label.reason] = used.get(r.label.reason, 0) + 1
+        with Store(db_path) as store:
+            split_rules, manual = store.split_rules(), store.manual_splits()
         return page(request, "profile.html", items=[(it, used.get(f"context:{it.id}", 0), people.get(it.person_id, "")) for it in items],
+                    splits=[(rule, _split_matches(rule, rows, manual)) for rule in split_rules],
                     target=target, investing=prof.investing_by_month(rows, target),
                     running=bool(rows) and max(r.tx.date for r in rows).strftime("%Y-%m") == date.today().strftime("%Y-%m"), categories=sorted(categories, key=str.casefold),
                     accounts=sorted({r.tx.account for r in rows if r.tx.account}))
+
+    def _split_matches(rule, rows, manual, n: int = 6):
+        """The latest payments a split rule matches: (row, pieces or None, problem, set by hand)."""
+        out = []
+        for r in sorted((r for r in rows if rule.matches(r.tx) and r.tx.share is None and not r.tx.repayment),
+                        key=lambda r: (r.tx.date, r.txn_id), reverse=True)[:n]:
+            if r.txn_id in manual:
+                out.append((r, manual[r.txn_id], "", True))
+                continue
+            try:
+                out.append((r, rule.split(r.tx), "", False))
+            except spl.SplitError as e:
+                out.append((r, None, str(e), False))
+        return out
+
+    @app.post("/splits")
+    def split_add(body: SplitIn):
+        try:
+            name, pattern, account, currency, parts = spl.validate_rule(body.name, body.pattern, body.account, body.currency, body.parts)
+            rates = [spl.validate_rate(body.rate_from, body.rate)] if body.rate.strip() else []
+            if any(p.unit == "fx" for p in parts) and not rates:
+                raise spl.SplitError(f"Add the {currency} rate (how many {currency} for 1 euro) and the date it applies from.")
+        except spl.SplitError as e:
+            raise HTTPException(422, str(e)) from None
+        with Store(db_path) as store:
+            if account and account not in {tx.account for _, tx in store.load_with_ids()}:
+                raise HTTPException(422, "Unknown account.")
+            store.add_split_rule(name, pattern, account, currency, parts, rates)
+        return {"lines": [f"Split rule \u201c{name}\u201d saved. Every matching payment now counts as its parts."]}
+
+    @app.post("/splits/{rule_id}/rates")
+    def split_rate(rule_id: int, body: RateIn):
+        try:
+            day, rate = spl.validate_rate(body.rate_from, body.rate)
+        except spl.SplitError as e:
+            raise HTTPException(422, str(e)) from None
+        with Store(db_path) as store:
+            rule = next((r for r in store.split_rules() if r.id == rule_id), None)
+            if rule is None:
+                raise HTTPException(404, "No such split rule.")
+            store.set_split_rates(rule_id, {**dict(rule.rates), day: rate}.items())
+        return {"lines": [f"Rate saved: {rate} {rule.currency} = 1 euro from {day}. Payments before then keep their rate."]}
+
+    @app.post("/splits/{rule_id}/delete")
+    def split_delete(rule_id: int):
+        with Store(db_path) as store:
+            rule = next((r for r in store.split_rules() if r.id == rule_id), None)
+            if rule is None:
+                raise HTTPException(404, "No such split rule.")
+            manual = store.manual_splits()
+            adjusted = [i for i, t in store.load_with_ids() if i in manual and rule.matches(t)]
+            for i in adjusted:                         # otherwise they would stay split with no page to reset them
+                store.set_manual_split(i, None)
+            store.delete_split_rule(rule_id)
+        return {"lines": ["Split rule deleted. Matching payments count as one amount again"
+                          + (f" ({len(adjusted)} adjusted by hand reset too)." if adjusted else ".")]}
+
+    @app.post("/splits/txn/{txn_id}")
+    def split_manual(txn_id: int, body: ManualSplitIn):
+        with Store(db_path) as store:
+            tx = dict(store.load_with_ids()).get(txn_id)
+            if tx is None:
+                raise HTTPException(404, "Unknown transaction.")
+            if body.parts is None:
+                store.set_manual_split(txn_id, None)
+                return {"lines": ["This payment follows its split rule again."]}
+            try:
+                pieces = spl.validate_manual(tx, body.parts)
+            except spl.SplitError as e:
+                raise HTTPException(422, str(e)) from None
+            store.set_manual_split(txn_id, pieces)
+        return {"lines": [f"Split for {tx.date} saved."]}
 
     @app.post("/profile/items")
     def profile_add(body: ProfileIn):
@@ -300,7 +395,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     @app.get("/profile.toml")
     def profile_export():
         with Store(db_path) as store:
-            text = prof.to_toml(store.profile_items(), store.investing_target())
+            text = prof.to_toml(store.profile_items(), store.investing_target(), store.split_rules())
         return PlainTextResponse(text, media_type="application/toml",
                                  headers={"Content-Disposition": 'attachment; filename="hishob-profile.toml"'})
 
@@ -344,7 +439,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     @app.get("/category/{name:path}")
     def category(request: Request, name: str, month: str = "", account: str = "", q: str = "", page_no: int = 1):
         with Store(db_path) as store:
-            rows = [r for r in labelled_rows(store, classifier(settings(), store)) if r.tx.category == name]
+            rows = [r for r in labelled_rows(store, classifier(settings(), store))
+                    if (any(p.category == name for p in r.tx.parts) if r.tx.parts else r.tx.category == name)]
             categories = fixes.category_kinds(store)
             notes = store.annotations()
         with Life(life_path) as life:
@@ -352,6 +448,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
             events = sorted(set(names.values()), key=str.casefold)
             ev_of = {t: names.get(e, "") for t, e in once.events_by_txn(life).items()}
         track = {r.txn_id: (ev_of.get(r.txn_id, ""), notes[r.txn_id].note if r.txn_id in notes else "") for r in rows}
+        part_of = {r.txn_id: (-sum((p.amount for p in r.tx.parts if p.category == name), Decimal(0)),   # a split transfer:
+                              ", ".join(p.name for p in r.tx.parts if p.category == name))            # only its parts here
+                   for r in rows if r.tx.parts}
         if not rows:
             return page(request, "missing.html", status=404, category_name=name)
         months = sorted({r.tx.date.strftime("%Y-%m") for r in rows}, reverse=True)
@@ -364,7 +463,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         pages = max(1, -(-len(shown) // PAGE_SIZE))
         page_no = min(max(page_no, 1), pages)
         return page(request, "category.html", category_name=name, track=track, events=events, rows=shown[(page_no - 1) * PAGE_SIZE:page_no * PAGE_SIZE], count=len(shown),
-                    total=sum((r.tx.counted for r in shown if not r.tx.repayment), Decimal(0)), months=months, accounts=accounts,
+                    part_of=part_of, months=months, accounts=accounts,
+                    total=sum((part_of[r.txn_id][0] if r.txn_id in part_of else r.tx.counted for r in shown if not r.tx.repayment), Decimal(0)),
                     categories=categories, f={"month": month, "account": account, "q": q}, page_no=page_no, pages=pages,
                     query=lambda p: urlencode({k: v for k, v in {"month": month, "account": account, "q": q, "page_no": p}.items() if v}))
 

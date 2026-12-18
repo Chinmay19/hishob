@@ -281,3 +281,18 @@ svg.cal { width: 100%; height: auto; display: block; }
 .plist .grow { flex: 1; display: flex; flex-direction: column; }
 .plist .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox .suggest .dot { width: 7px; height: 7px; background: var(--c); margin-right: 6px; }
+
+/* split transfers */
+.splitrule { border-top: 1px solid var(--rim); padding: 14px 0; }
+.splithead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.splithead .link { margin-left: auto; }
+.splitrule .parts { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 13px; }
+.splitrule .parts .nm { display: inline-block; min-width: 10em; }
+.splitrule .rates { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; }
+form.inline { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+form.inline input[type=date] { width: auto; }
+.splitform { border-top: 1px solid var(--rim); padding-top: 14px; margin-top: 6px; }
+.splitform h3 { margin: 0 0 10px; }
+.partsedit { margin: 10px 0; }
+.partsedit input, .partsedit select { width: 100%; }
+#adjparts label { margin: 8px 0; }

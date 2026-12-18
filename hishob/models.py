@@ -33,6 +33,7 @@ class Transaction:
     one_off: bool = False         # flagged by you (B3): left out of the Habits view
     share: Decimal | None = None  # G3: money out shared with others; only this part is yours (None = all of it)
     repayment: bool = False       # G3: money in from someone paying you back; settles what you are owed, never income
+    parts: list | None = None     # split transfers: the pieces (splits.Piece) this payment really is, else None
 
     @property
     def counted(self) -> Decimal:

@@ -44,6 +44,66 @@
   <p class="muted small">Days may wrap over the month end (28 to 3). Income needs "Counts as: income"; everything else is money going out.</p>
 </section>
 
+<section class="card" id="splits">
+  <h2>Split transfers</h2>
+  <p class="muted">One payment that is really several things, e.g. a monthly transfer abroad that pays an EMI, a fee, and invests
+    the rest. Each part counts as its own category: the investment in <em>Invested</em> and your target, the EMI in spending.</p>
+  {% for rule, matches in splits %}
+  <div class="splitrule">
+    <div class="splithead"><strong>{{ rule.name }}</strong>
+      <span class="muted small">matches <code>{{ rule.pattern }}</code>{% if rule.account %} in {{ rule.account }}{% endif %}</span>
+      <button class="link" type="button" data-split-delete="{{ rule.id }}">delete</button></div>
+    <ul class="parts">{% for p in rule.parts %}<li><span class="nm">{{ p.name }}</span>
+      <span class="muted">{% if p.unit == "eur" %}{{ p.value|eur2 }}{% elif p.unit == "fx" %}{{ "{:,}".format(p.value) }} {{ rule.currency }}{% elif p.unit == "pct" %}{{ "%g"|format(p.value) }}%{% else %}the rest{% endif %}
+        → {{ p.category }} <span class="tag plain">{{ p.kind }}</span></span></li>{% endfor %}</ul>
+    {% if rule.currency %}
+    <div class="rates small"><span class="muted">Rates:</span>
+      {% for d, r in rule.rates %}<span class="tag plain">from {{ d }}: {{ r }} {{ rule.currency }} = €1</span>{% else %}<span class="muted">none yet</span>{% endfor %}
+      <form class="inline" data-rate="{{ rule.id }}"><input name="rate" class="short" type="text" inputmode="decimal" placeholder="{{ rule.currency }} per €1" aria-label="New rate">
+        <input name="rate_from" type="date" aria-label="Valid from"> <button class="btn small-btn" type="submit">Add rate</button></form>
+    </div>{% endif %}
+    {% if matches %}
+    <table class="splitmatches"><thead><tr><th>Date</th><th class="num">Paid</th>{% for p in rule.parts %}<th class="num">{{ p.name }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>{% for r, pieces, problem, by_hand in matches %}<tr><td class="nowrap">{{ r.tx.date }}</td><td class="num">{{ (-r.tx.amount)|eur2 }}</td>
+      {% if pieces %}{% for x in pieces %}<td class="num">{{ x.amount|eur2 }}</td>{% endfor %}{% for _ in range(rule.parts|length - pieces|length) %}<td></td>{% endfor %}
+      {% else %}<td colspan="{{ rule.parts|length }}"><span class="tag warn">not split</span> <span class="small muted">{{ problem }}</span></td>{% endif %}
+      <td class="nowrap">{% if by_hand %}<span class="tag plain">set by hand</span> {% endif %}<button class="link" type="button" data-adjust="{{ r.txn_id }}" data-paid="{{ -r.tx.amount }}"
+        data-date="{{ r.tx.date }}" data-parts='{{ (pieces or [])|map(attribute="amount")|map("string")|list|tojson }}'
+        data-names='{{ rule.parts|map(attribute="name")|list|tojson }}' data-kinds='{{ rule.parts|map(attribute="kind")|list|tojson }}'
+        data-cats='{{ rule.parts|map(attribute="category")|list|tojson }}' data-byhand="{{ 1 if by_hand else 0 }}">adjust</button></td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted small">No payment matches yet.</p>{% endif %}
+  </div>
+  {% endfor %}
+
+  <form id="addsplit" class="splitform">
+    <h3>Add a split</h3>
+    <div class="profileform">
+      <label>Name <input name="name" type="text" maxlength="80" required placeholder="e.g. Money to India" autocomplete="off"></label>
+      <label>Matches text <input name="pattern" type="text" maxlength="80" minlength="3" required placeholder="text in the payment, e.g. Wise" autocomplete="off"></label>
+      <label>Account <select name="account"><option value="">any</option>{% for a in accounts %}<option>{{ a }}</option>{% endfor %}</select></label>
+      <label>Foreign currency <input name="currency" type="text" maxlength="3" placeholder="INR (optional)" autocomplete="off"></label>
+      <label>Rate: units per €1 <input name="rate" type="text" inputmode="decimal" placeholder="e.g. 95.40" autocomplete="off"></label>
+      <label>Rate valid from <input name="rate_from" type="date"></label>
+    </div>
+    <table class="partsedit"><thead><tr><th>Part</th><th>Amount</th><th>Unit</th><th>Counts as</th><th>Category</th></tr></thead><tbody>
+      {% for ph in [("EMI", "20000", "fx", "spending", "Loans & EMI"), ("Transfer fee", "0.6", "pct", "spending", "Bank & card fees"), ("", "", "eur", "spending", "")] %}
+      <tr data-part><td><input name="pname" type="text" maxlength="80" placeholder="{{ 'e.g. ' ~ ph[0] if ph[0] else 'optional' }}" aria-label="Part name" autocomplete="off"></td>
+        <td><input name="pvalue" class="short" type="text" inputmode="decimal" placeholder="{{ 'e.g. ' ~ ph[1] if ph[1] else '' }}" aria-label="Amount"></td>
+        <td><select name="punit" aria-label="Unit"><option value="eur" {{ "selected" if ph[2] == "eur" }}>€</option><option value="fx" {{ "selected" if ph[2] == "fx" }}>foreign currency</option><option value="pct" {{ "selected" if ph[2] == "pct" }}>% of payment</option></select></td>
+        <td><select name="pkind" aria-label="Counts as"><option>spending</option><option>investment</option><option>transfer</option></select></td>
+        <td><input name="pcat" type="text" maxlength="80" list="cats" placeholder="{{ 'e.g. ' ~ ph[4] if ph[4] else '' }}" aria-label="Category" autocomplete="off"></td></tr>
+      {% endfor %}
+      <tr data-rest><td><input name="pname" type="text" maxlength="80" placeholder="e.g. Investing in India" aria-label="Rest part name" autocomplete="off"></td>
+        <td colspan="2" class="muted">the rest</td>
+        <td><select name="pkind" aria-label="Counts as"><option>investment</option><option>spending</option><option>transfer</option></select></td>
+        <td><input name="pcat" type="text" maxlength="80" list="cats" placeholder="e.g. India investments" aria-label="Category" autocomplete="off"></td></tr>
+    </tbody></table>
+    <p class="muted small">Leave a row empty to skip it. A foreign-currency amount is converted at the rate valid on the payment's date;
+      add a new rate when it moves, and earlier months keep theirs. Any month can be adjusted by hand.</p>
+    <div class="actions"><button class="btn" type="submit">Save split</button></div>
+  </form>
+</section>
+
 <section class="card">
   <h2>Investing target</h2>
   <form id="target" class="profileform">
@@ -57,5 +117,19 @@
   {% endif %}
 </section>
 {% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}
+{% endblock %}
+{% block dialogs %}
+<dialog id="adjust" aria-labelledby="adjtitle">
+  <form method="dialog" id="adjform">
+    <h2 id="adjtitle">Adjust this month</h2>
+    <p class="muted" id="adjwhat"></p>
+    <div id="adjparts"></div>
+    <p class="small muted">The last part takes the rest, so the parts always add up to what was paid.</p>
+    <p class="err" id="adjerr" role="alert"></p>
+    <div class="actions"><button class="btn" id="adjsave" type="button">Save</button>
+      <button class="btn ghost" id="adjreset" type="button" hidden>Use the rule again</button>
+      <button class="btn ghost" value="cancel" type="submit">Cancel</button></div>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}<script src="/static/profile.js"></script>{% endblock %}

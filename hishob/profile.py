@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from .analysis import row_amounts
 from .classify import Label
 from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transaction
 
@@ -110,7 +111,7 @@ def transfer_pairs(rows) -> list[Pair]:
     """An outflow in one of your accounts and an inflow of the same amount (within a day) in another, neither already a
     transfer or locked: probably a move between your own accounts with one account number missing from .env."""
     free = [r for r in rows if not r.locked and r.label.kind not in (TRANSFER, INVESTMENT, CARD_PAYMENT) and r.tx.source != "amex"
-            and not r.tx.repayment and r.tx.share is None]        # money shared with friends is not between your accounts
+            and not r.tx.repayment and r.tx.share is None and not r.tx.parts]   # shared or split: not between your accounts
     ins: dict[Decimal, list] = {}                                     # inflows by amount, so each outflow checks only its peers
     for r in sorted((r for r in free if r.tx.amount > 0), key=lambda r: r.tx.date):
         ins.setdefault(r.tx.amount, []).append(r)
@@ -131,12 +132,15 @@ def investing_by_month(rows, target: Decimal | None) -> list[tuple[str, Decimal,
     by_m: dict[str, Decimal] = {}
     for r in rows:
         by_m.setdefault(r.tx.month, Decimal(0))
-        if r.label.kind == INVESTMENT:
-            by_m[r.tx.month] += -r.tx.amount
+        if r.tx.repayment:
+            continue
+        for kind, amount in row_amounts(r.tx, r.label.kind):      # a split transfer counts only its investment part
+            if kind == INVESTMENT:
+                by_m[r.tx.month] += amount
     return [(m, by_m[m], target) for m in sorted(by_m)[-6:]]
 
 
-def to_toml(items: list[ProfileItem], target: Decimal | None) -> str:
+def to_toml(items: list[ProfileItem], target: Decimal | None, splits=()) -> str:
     """A backup of the profile. Text values are escaped as TOML basic strings."""
     def s(v: str) -> str:
         return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -152,5 +156,16 @@ def to_toml(items: list[ProfileItem], target: Decimal | None) -> str:
             out += [f"days = [{it.day_from}, {it.day_to}]"]
         if it.account:
             out += [f"account = {s(it.account)}"]
+        out.append("")
+    for rule in splits:
+        out += ["[[split]]", f"name = {s(rule.name)}", f"pattern = {s(rule.pattern)}"]
+        if rule.account:
+            out += [f"account = {s(rule.account)}"]
+        if rule.currency:
+            out += [f"currency = {s(rule.currency)}",
+                    "rates = [" + ", ".join(f"[{s(d.isoformat())}, {r}]" for d, r in rule.rates) + "]"]
+        for p in rule.parts:
+            out += ["[[split.part]]", f"name = {s(p.name)}", f"kind = {s(p.kind)}", f"category = {s(p.category)}",
+                    f"unit = {s(p.unit)}"] + ([f"value = {p.value}"] if p.unit != "rest" else [])
         out.append("")
     return "\n".join(out)

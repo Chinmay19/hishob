@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from .analysis import row_amounts
 from .models import INCOME, SPENDING
 from .profile import is_ambiguous_transfer
 from .reclassify import LabelledRow
@@ -94,9 +95,9 @@ def build(rows: list[LabelledRow]) -> Inbox:
     groups: dict[str, list[LabelledRow]] = defaultdict(list)
     spending = Decimal(0)
     for r in rows:
-        if r.label.kind == SPENDING and not r.tx.repayment:
-            spending -= r.tx.counted
-        what = None if r.tx.repayment else _needs_attention(r)       # a repayment is explained: not unclear income
+        if not r.tx.repayment:
+            spending += sum((amount for kind, amount in row_amounts(r.tx, r.label.kind) if kind == SPENDING), Decimal(0))
+        what = None if (r.tx.repayment or r.tx.parts) else _needs_attention(r)   # repayments and split transfers are explained
         if what:
             name = r.tx.counterparty_name.strip()
             groups[f"{what}|cp:{name}" if name else f"{what}|m:{r.label.merchant}"].append(r)

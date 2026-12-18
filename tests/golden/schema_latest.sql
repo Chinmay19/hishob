@@ -64,6 +64,16 @@ CREATE TABLE rules(
     created_at TEXT NOT NULL,
     origin     TEXT NOT NULL CHECK (origin IN ('default', 'user'))
 );
+CREATE TABLE split_rules(
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    pattern    TEXT NOT NULL,                     -- text in the counterparty name or description (case ignored)
+    account    TEXT NOT NULL DEFAULT '',          -- only on this account alias; '' = any
+    currency   TEXT NOT NULL DEFAULT '',          -- for "fx" parts, e.g. INR
+    parts      TEXT NOT NULL,
+    rates      TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+);
 CREATE TABLE transactions(
     id                INTEGER PRIMARY KEY,
     import_id         INTEGER NOT NULL REFERENCES imports(id),
@@ -80,4 +90,8 @@ CREATE TABLE transactions(
     fingerprint       TEXT NOT NULL,
     seq               INTEGER NOT NULL,
     UNIQUE(fingerprint, seq)
+);
+CREATE TABLE txn_splits(
+    txn_id INTEGER PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
+    parts  TEXT NOT NULL
 );

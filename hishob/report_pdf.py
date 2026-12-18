@@ -25,7 +25,7 @@ from reportlab.platypus import (
 
 from . import charts
 from .accounts import pretty
-from .analysis import Analysis
+from .analysis import Analysis, pieces
 
 INK, MUTED, RULE, TINT = colors.HexColor("#191919"), colors.HexColor("#666666"), colors.HexColor("#d9d9d9"), colors.HexColor("#f4f6f8")
 BLUE, ORANGE, AQUA = colors.HexColor("#257de0"), colors.HexColor("#f47230"), colors.HexColor("#00b894")
@@ -126,7 +126,7 @@ def build_pdf(a: Analysis, out_path: Path) -> Path:
                            "income and spending, so nothing is counted twice. * = partial month (data does not cover it fully); "
                            "partial months are shaded in charts and left out of monthly averages."), SMALL))
     if a.one_offs:
-        rows = [[f"{t.date:%d %b %Y}", t.merchant, t.category, eur(t.counted)] for t in a.one_offs]   # your share, like the total
+        rows = [[f"{t.date:%d %b %Y}", t.merchant, t.category, eur(sum((x.amount for x in pieces(t)), Decimal(0)))] for t in a.one_offs]   # as the total counts it
         s.append(KeepTogether([
             Paragraph("One-offs", H2),
             Paragraph(esc(f"{len(a.one_offs)} transactions you marked one-off: {eur(a.one_off_spending)} spending"

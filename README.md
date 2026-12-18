@@ -73,6 +73,11 @@ The format of each file is detected from its header row, so file names do not ma
   - a **repayment** (a friend paying you back) settles what you are owed and is never counted as income;
   - a **one-off** is left out of the Habits view.
   The Events page and the dashboard show what each event cost you, what you paid and what is still owed to you.
+- **Split transfers** (Profile page): one payment that is several things, e.g. a monthly transfer abroad that pays an EMI
+  fixed in rupees, a fee, and invests the rest. Each part has its own category and kind (spending, investment, transfer),
+  so the investment counts in Invested and your investing target while the EMI counts as a fixed cost. A foreign-currency
+  part is converted at the rate you enter, valid from a date (earlier payments keep their rate); nothing is fetched online.
+  Any single payment can be adjusted by hand. A payment smaller than its fixed parts is not split and keeps its label.
 
 ## Improving categories
 

@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
 
+from ..analysis import row_amounts
 from ..models import SPENDING
 
 ZERO = Decimal(0)
@@ -298,9 +299,11 @@ class Pace:
 def _daily_spend(rows, habits: bool) -> dict[date, Decimal]:
     out: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for r in rows:
-        if r.label.kind != SPENDING or r.tx.repayment or (habits and r.tx.one_off):
+        if r.tx.repayment or (habits and r.tx.one_off):
             continue
-        out[r.tx.date] -= r.tx.counted
+        for kind, amount in row_amounts(r.tx, r.label.kind):      # a split transfer: only its spending parts
+            if kind == SPENDING:
+                out[r.tx.date] += amount
     return out
 
 

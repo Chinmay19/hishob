@@ -26,9 +26,10 @@
         <td class="nowrap">{{ r.tx.date }}</td>
         <td>{{ r.tx.merchant }} {{ track_tags(r.tx, track[r.txn_id]) }}<div class="muted small">{{ r.tx.description[:90] }}</div></td>
         <td>{{ r.tx.account }}</td>
-        <td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>
-        <td class="small">{% if r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
-        <td class="nowrap"><button class="link chg" type="button">Change</button> <span class="muted" aria-hidden="true">·</span>
+        {% if r.txn_id in part_of %}<td class="num neg">{{ part_of[r.txn_id][0]|eur2 }}<div class="muted small">{{ part_of[r.txn_id][1] }} · part of {{ r.tx.amount|eur2 }}</div></td>
+        {% else %}<td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>{% endif %}
+        <td class="small">{% if r.txn_id in part_of %}<a href="/profile#splits">split transfer</a>{% elif r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
+        <td class="nowrap">{% if r.txn_id not in part_of %}<button class="link chg" type="button">Change</button> <span class="muted" aria-hidden="true">·</span>{% endif %}
           {{ track_button(r.txn_id, r.tx, track[r.txn_id], "Event & sharing") }}</td>
       </tr>
     {% endfor %}

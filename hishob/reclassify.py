@@ -102,13 +102,16 @@ class LabelledRow:
 def labelled_rows(store: Store, classifier: Classifier, date_from: date | None = None, date_to: date | None = None) -> list[LabelledRow]:
     """Every transaction with its label: the stored one if there is one (manual, locked decisions count), otherwise a live
     classification that is NOT saved."""
+    from .splits import pieces_for
     stored = store.labels()
     notes = store.annotations()
+    split_rules, manual = store.split_rules(), store.manual_splits()
     rows: list[LabelledRow] = []
     for txn_id, tx in store.load_with_ids(date_from, date_to):
         note = notes.get(txn_id)
         if note:
             tx.one_off, tx.share, tx.repayment = note.one_off, note.share, note.repayment
+        tx.parts = pieces_for(tx, txn_id, split_rules, manual)[0]
         sl = stored.get(txn_id)
         if sl:
             tx.kind, tx.category, tx.merchant = sl.label.kind, sl.label.category, sl.label.merchant

@@ -133,12 +133,13 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
     ordered = sorted(files, key=lambda f: (f.name not in first_seen, first_seen.get(f.name, date.max), f.name))
     if view == HABITS:
         txs = [t for t in all_txs if not t.one_off]
-    txs = [_counted(t) for t in txs if not t.repayment]   # G3: your share only; repayments settle what you are owed
+    txs = [x for t in txs if not t.repayment for x in pieces(t)]   # your share only; repayments settle what you are owed;
+                                                                  # a split transfer counts as its parts
     a = Analysis(start=start, end=end, generated=date.today(), n_transactions=len(txs),
                  files=ordered, unrecognised=list(unrecognised), unmapped_accounts=sorted(unmapped), view=view)
     a.integrity = _integrity.check(all_txs)             # balances need every row; unmapped accounts are listed separately
     a.one_offs = sorted((t for t in all_txs if t.one_off), key=lambda t: t.date)
-    counted = [_counted(t) for t in a.one_offs if not t.repayment]
+    counted = [x for t in a.one_offs if not t.repayment for x in pieces(t)]
     a.one_off_spending = -sum((t.amount for t in counted if t.kind == SPENDING), ZERO)
     a.one_off_income = sum((t.amount for t in counted if t.kind == INCOME), ZERO)
     a.one_off_invested = -sum((t.amount for t in counted if t.kind == INVESTMENT), ZERO)
@@ -244,6 +245,22 @@ def analyse(txs: list[Transaction], files=(), unrecognised=(), unmapped=(), view
 
     a.observations = _observations(a, spend, mer)
     return a
+
+
+def pieces(t: Transaction) -> list[Transaction]:
+    """What a transaction counts as in the numbers: its parts if it is a split transfer (each with its own kind,
+    category and amount; the part's name becomes the merchant), else itself with your share as the amount."""
+    if t.parts:
+        return [replace(t, amount=-p.amount, kind=p.kind, category=p.category, merchant=p.name, parts=None) for p in t.parts]
+    return [_counted(t)]
+
+
+def row_amounts(tx: Transaction, kind: str) -> list[tuple[str, Decimal]]:
+    """(kind, money out as a positive amount) for each part a labelled row counts as: its split parts, else its label's
+    kind with your share. For code that reads labelled rows, where the label (not tx.kind) holds the kind."""
+    if tx.parts:
+        return [(p.kind, p.amount) for p in tx.parts]
+    return [(kind, -tx.counted)]
 
 
 def _counted(t: Transaction) -> Transaction:

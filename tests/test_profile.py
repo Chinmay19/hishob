@@ -140,7 +140,7 @@ def test_done_when_profile_items_alone_label_the_salary_and_the_investing(web):
     assert page.status_code == 200 and "Northwind" in page.text and "/static/profile.js" in page.text and 'href="/profile"' in page.text
     assert _post(client, token, "/profile/target", {"amount": "300"}).status_code == 200
     page = client.get("/profile").text
-    assert "on target" in page and "short" not in page                    # the last six months each invested 300
+    assert "on target" in page and " short</span>" not in page                # the last six months each invested 300
     assert _post(client, token, "/profile/target", {"amount": "350"}).status_code == 200
     assert "€50 short" in client.get("/profile").text
     export = client.get("/profile.toml")

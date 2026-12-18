@@ -325,6 +325,45 @@ class Store:
             self.conn.execute("DELETE FROM annotations WHERE one_off = 0 AND event = '' AND note = '' "
                               "AND share_cents IS NULL AND repayment = 0")
 
+    # ------------------------------------------------------------ split transfers
+    def split_rules(self) -> list:
+        from .splits import SplitRule, parts_from_json, rates_from_json
+        return [SplitRule(r["id"], r["name"], r["pattern"], parts_from_json(r["parts"]), r["account"], r["currency"],
+                          rates_from_json(r["rates"]))
+                for r in self.conn.execute("SELECT * FROM split_rules ORDER BY id")]
+
+    def add_split_rule(self, name: str, pattern: str, account: str, currency: str, parts, rates=()) -> int:
+        from .splits import rates_to_json
+        with self.conn:
+            cur = self.conn.execute(
+                "INSERT INTO split_rules(name, pattern, account, currency, parts, rates, created_at) VALUES (?,?,?,?,?,?,?)",
+                (name, pattern, account, currency, json.dumps([p.to_json() for p in parts]), rates_to_json(rates),
+                 datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        return cur.lastrowid
+
+    def set_split_rates(self, rule_id: int, rates) -> None:
+        from .splits import rates_to_json
+        with self.conn:
+            self.conn.execute("UPDATE split_rules SET rates = ? WHERE id = ?", (rates_to_json(rates), rule_id))
+
+    def delete_split_rule(self, rule_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM split_rules WHERE id = ?", (rule_id,))
+
+    def manual_splits(self) -> dict:
+        from .splits import pieces_from_json
+        return {r["txn_id"]: pieces_from_json(r["parts"]) for r in self.conn.execute("SELECT * FROM txn_splits")}
+
+    def set_manual_split(self, txn_id: int, pieces) -> None:
+        """Store a split for one transaction; None removes it (the rule applies again)."""
+        from .splits import pieces_to_json
+        with self.conn:
+            if pieces is None:
+                self.conn.execute("DELETE FROM txn_splits WHERE txn_id = ?", (txn_id,))
+            else:
+                self.conn.execute("INSERT INTO txn_splits(txn_id, parts) VALUES (?,?) "
+                                  "ON CONFLICT(txn_id) DO UPDATE SET parts = excluded.parts", (txn_id, pieces_to_json(pieces)))
+
     # ------------------------------------------------------------ context profile (B4)
     def profile_items(self) -> list:
         from .profile import ProfileItem

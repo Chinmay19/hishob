@@ -66,6 +66,33 @@
   {% endif %}
 </div>
 
+{% if trends %}
+<section class="card" id="trends">
+  <h2>{{ ico(icons.pulse, "s-spending", "sm") }} Category trends <small>top {{ trends.tiles|length }} · last {{ trends.months|length }} months · dashed line = trend · each on its own scale</small></h2>
+  <div class="trendgrid">
+    {% for t in trends.tiles %}
+    <a class="trend g-{{ t.group }}" href="/category/{{ t.category|urlencode }}">
+      <div class="trendhead">{{ ico(t.icon, "g-" ~ t.group) }}<span class="nm">{{ t.category }}</span>
+        <span class="delta {{ 'down' if t.direction == 'up' else ('up' if t.direction == 'down' else 'flat') }}">{{ t.change }}</span></div>
+      <p class="trendnums"><strong>{{ t.last|eur }}</strong> <span class="muted small">last full month · average {{ t.average|eur }}</span></p>
+      <svg class="chart" viewBox="0 0 {{ trends.width }} {{ trends.height }}" role="img" aria-label="{{ t.category }} per month, {{ t.change }}; the Numbers table lists them">
+        <line class="grid" x1="0" x2="{{ trends.width }}" y1="22" y2="22"/><text class="tick" x="{{ trends.width }}" y="14" text-anchor="end">{{ t.top_label }}</text>
+        <line class="axis" x1="0" x2="{{ trends.width }}" y1="{{ trends.bottom }}" y2="{{ trends.bottom }}"/>
+        {% if t.fit %}<polyline class="ref" points="{{ t.fit }}"/>{% endif %}
+        <polyline class="line" points="{{ t.line }}"/>
+        {% for p in t.points %}<g class="pt{{ ' partial' if p.partial }}"><circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="9"/><circle class="dot" cx="{{ p.x }}" cy="{{ p.y }}" r="3"/><title>{{ p.tip }}</title></g>{% endfor %}
+      </svg>
+      <div class="trendaxis small muted"><span>{{ trends.labels[0] }}</span><span>{{ trends.labels[-1] }}</span></div>
+    </a>
+    {% endfor %}
+  </div>
+  <details class="numbers"><summary>Numbers</summary>
+    <div class="scroll"><table class="txns small"><thead><tr><th>Category</th>{% for l in trends.labels %}<th class="num">{{ l }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for c, vals in trends.table %}<tr><th scope="row">{{ c }}</th>{% for v in vals %}<td class="num">{{ v|eur }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  </details>
+</section>
+{% endif %}
+
 <div class="grid2">
   <section class="card">
     <h2>{{ ico(icons.pie, "s-invested", "sm") }} Spending by category <small>{{ analysis.spending|eur }}</small></h2>

@@ -394,3 +394,86 @@ def calendar(rows, a, eur, habits: bool, weeks: int = 26) -> Calendar | None:
         d += timedelta(days=1)
     big = max(((dd, v) for dd, v in daily.items() if dd >= start), key=lambda t: t[1])
     return Calendar(cells, months, left + weeks * (size + gap), top + 7 * (size + gap), f"{big[0]:%d %b} ({eur(big[1])})")
+
+
+# ------------------------------------------------------------------ category trends (small multiples, one line each)
+@dataclass
+class TrendPoint:
+    x: float
+    y: float
+    tip: str
+    partial: bool
+
+
+@dataclass
+class Trend:
+    category: str
+    group: str
+    icon: str
+    line: str                 # polyline points, every month in the window
+    fit: str                  # the least-squares trend over the full months, as a 2-point polyline ("" if too few)
+    points: list[TrendPoint]
+    last: Decimal             # the latest full month
+    average: Decimal          # per full month
+    change: str               # "↑ €12 a month" / "↓ €8 a month" / "steady"
+    direction: str            # up | down | flat  (up = spending more)
+    top_label: str            # this tile's own axis maximum
+
+
+@dataclass
+class Trends:
+    tiles: list[Trend]
+    months: list[str]         # yyyy-mm, oldest first
+    labels: list[str]         # Jan, Feb, ...
+    table: list[tuple[str, list[Decimal]]]
+    width: int = 240
+    height: int = 100
+    bottom: int = 88
+
+
+def _slope(ys: list[float]) -> float:
+    n = len(ys)
+    mx, my = (n - 1) / 2, sum(ys) / n
+    den = sum((i - mx) ** 2 for i in range(n))
+    return sum((i - mx) * (y - my) for i, y in enumerate(ys)) / den if den else 0.0
+
+
+def trends(a, eur, months: int = 12, n: int = 8) -> Trends | None:
+    """Monthly spending of the biggest categories over the last `months` months, each with its trend line.
+    The trend is fitted to full months only; a partial month is drawn but faded. Each tile has its own scale."""
+    window = a.months[-months:]
+    full = [i for i, m in enumerate(window) if not m.partial]
+    if len(full) < 3:
+        return None
+    keys = [m.month for m in window]
+    by_cat = getattr(a, "category_by_month", {}) or {}
+    total = {c: sum((v.get(k, ZERO) for k in keys), ZERO) for c, v in by_cat.items()}
+    top = [c for c, v in sorted(total.items(), key=lambda x: -x[1]) if v > 0][:n]
+    if not top:
+        return None
+    width, height, top_y, bottom, left, right = 240, 100, 22, 88, 4, 4
+    step = (width - left - right) / max(len(keys) - 1, 1)
+    tiles, table = [], []
+    for c in top:
+        vals = [by_cat[c].get(k, ZERO) for k in keys]
+        table.append((c, vals))
+        top_v = _nice_max(max(vals))
+
+        def y(v, top_v=top_v):
+            return bottom - max(float(v), 0.0) / top_v * (bottom - top_y)        # a month of net refunds sits on the baseline
+
+        pts = [TrendPoint(left + i * step, y(v), f"{c}, {window[i].month}{' (so far)' if window[i].partial else ''}: {eur(v)}",
+                          window[i].partial) for i, v in enumerate(vals)]
+        fy = [float(vals[i]) for i in full]
+        slope = _slope(fy)
+        mean = sum(fy) / len(fy)
+        i0, i1 = full[0], full[-1]
+        b0 = mean - slope * (len(fy) - 1) / 2                     # the fitted value at the first full month
+        f0, f1 = max(b0, 0.0), max(b0 + slope * (len(fy) - 1), 0.0)
+        fit = f"{left + i0 * step:.1f},{y(f0):.1f} {left + i1 * step:.1f},{y(f1):.1f}"
+        steady = abs(slope) * len(fy) < 0.1 * mean or abs(slope) < 1          # under a tenth of a month over the window
+        direction = "flat" if steady else ("up" if slope > 0 else "down")
+        change = "steady" if steady else f"{'↑' if slope > 0 else '↓'} {eur(Decimal(abs(slope)).quantize(Decimal(1)))} a month"
+        tiles.append(Trend(c, group_of(c), icon_of(c), " ".join(f"{p.x:.1f},{p.y:.1f}" for p in pts), fit, pts,
+                           vals[full[-1]], Decimal(mean).quantize(Decimal("0.01")), change, direction, compact(top_v)))
+    return Trends(tiles, keys, [_month_label(k) for k in keys], table, width, height, bottom)

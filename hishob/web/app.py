@@ -209,7 +209,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         top_merchants = [(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in a.top_merchants[:6]]
         fixed_rows = [(r, viz.group_of(r.category), viz.icon_of(r.category)) for r in a.recurring[:8]]
         return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
-                    kpis=viz.kpis(a, eur), cash=viz.cashflow(a, eur), segments=viz.where(a), pace=viz.pace(rows, a, habits),
+                    kpis=viz.kpis(a, eur), cash=viz.cashflow(a, eur), trends=viz.trends(a, eur), segments=viz.where(a), pace=viz.pace(rows, a, habits),
                     cal=viz.calendar(rows, a, eur, habits), merchants=top_merchants, fixed=fixed_rows,
                     fixed_total=sum((r.monthly for r in a.recurring), Decimal(0)),
                     one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),

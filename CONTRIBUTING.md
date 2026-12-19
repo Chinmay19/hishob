@@ -19,8 +19,9 @@ uv run ruff check .
 2. Branch from `main`: `feature/<issue>-short-name`, `fix/<issue>-...`, `docs/...`, `chore/...`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`.
    Use `feat!:` or a `BREAKING CHANGE:` footer for incompatible changes.
-4. Open a PR that says `Closes #<issue>`. CI (privacy guard, lint, tests on Python 3.11 and 3.13) must pass; PRs are squash-merged.
-5. Releases are cut from `main` with semantic-version tags (`v0.2.0`).
+4. If the change is visible to a person, add a clickable HTML mockup to `docs/mockups/` (see `docs/mockups/README.md`).
+5. Open a PR that says `Closes #<issue>`. CI (privacy guard, lint, tests on Python 3.11 and 3.13) must pass; PRs are squash-merged.
+6. Releases are cut from `main` with semantic-version tags (`v0.2.0`).
 
 ## How PRs get merged
 1. Branch from `main`. Commit; **`git push` runs the local AI review** (see below). Blocking findings stop the push: fix them, push again, the review re-runs.

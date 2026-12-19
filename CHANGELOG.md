@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/Chinmay19/hishob/compare/v0.6.0...v0.7.0) (2026-12-19)
+
+
+### Features
+
+* category trends widget ([#97](https://github.com/Chinmay19/hishob/issues/97)) ([129acc3](https://github.com/Chinmay19/hishob/commit/129acc3e989de97a3f784a2d9f5ad7da82fb6a12))
+* clearer profile form and category in the event dialog ([#96](https://github.com/Chinmay19/hishob/issues/96)) ([dddeba9](https://github.com/Chinmay19/hishob/commit/dddeba903959d5e6e20bafbb45f682beb144041d))
+* run a stable copy in Docker, built from main ([#93](https://github.com/Chinmay19/hishob/issues/93)) ([e233f33](https://github.com/Chinmay19/hishob/commit/e233f332cd3664c4d71d88ca18c535f53ac6af76))
+* split transfers — one payment counted as its parts ([#95](https://github.com/Chinmay19/hishob/issues/95)) ([4fa0d1b](https://github.com/Chinmay19/hishob/commit/4fa0d1b73381fd2aadb56c78b7eed41f3107898b))
+
 ## [0.6.0](https://github.com/Chinmay19/hishob/compare/v0.5.0...v0.6.0) (2026-12-18)
 
 

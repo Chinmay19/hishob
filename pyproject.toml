@@ -1,6 +1,6 @@
 [project]
 name = "hishob"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local-first, privacy-first personal finance: spending reports from ABN AMRO, bunq and Amex exports"
 readme = "README.md"
 license = "MIT"

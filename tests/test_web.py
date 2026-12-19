@@ -388,7 +388,8 @@ def test_the_dashboard_opens_on_the_latest_month_and_steps_through_months(web):
     import re
     keys = set(re.findall(r'<path class="slice c-\w+" d="[^"]*" data-slice="(\w+)"', dash))
     rows = re.findall(r'<li data-slice="(\w+)" data-amount="(-?[\d.]+)"', dash)
-    assert keys and {k for k, _ in rows} <= keys                     # every payment belongs to a slice that can select it
+    assert keys and {k for k, _ in rows} <= keys | {"none"}          # every payment belongs to a slice that can select it...
+    assert sum(D(x) for k, x in rows if k == "none") <= 0             # ...except a category of net refunds, which has no slice
     assert set(re.findall(r'data-win="(\w+)"', dash)) == keys | {"all"}  # and every slice has its trend
     assert abs(sum(D(x) for _, x in rows) - last.spending) < 1        # the list adds up to the month's spending
     assert f'/category/Groceries?month={last.month}' in dash                                            # categories open that month's payments

@@ -136,7 +136,7 @@ def pair_details(pair: Pair, by_id: dict, registry) -> dict:
     already be a transfer. `check`: "differ" if a line names some other account, else "none" (no numbers on the lines)."""
     def leg(t):
         own = registry.numbers(t.account) if registry else []
-        return {"date": str(t.date), "account": t.account, "own": mask(own[0]) if own else "",
+        return {"date": str(t.date), "account": t.account, "own": " / ".join(mask(n) for n in own),
                 "numbered": bool(t.counterparty_account) or t.counterparty_numbered,
                 "name": t.counterparty_name.strip(), "desc": t.description.strip()[:80]}
 

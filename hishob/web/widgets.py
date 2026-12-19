@@ -635,6 +635,7 @@ def month_categories(a, month: str, eur) -> list[CatRow]:
     """This month's spending per category, each against its usual month (a marker on the bar)."""
     keys = [m.month for m in a.months]
     i = keys.index(month)
+    running = i == len(keys) - 1 and a.months[i].partial        # not over yet: say what is usual, judge nothing
     before = [m.month for m in a.months[:i] if not m.partial][-6:]
     by_cat = getattr(a, "category_by_month", {}) or {}
     rows = []
@@ -652,6 +653,8 @@ def month_categories(a, month: str, eur) -> list[CatRow]:
     for c, v, u in rows:
         if u is None:
             change, direction = "", "flat"
+        elif running:
+            change, direction = (f"usually {eur(u)}" if u > 0 else ""), "flat"
         elif u <= 0:
             change, direction = "new this month", "up"
         else:

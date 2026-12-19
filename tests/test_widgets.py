@@ -127,7 +127,7 @@ def test_month_widgets_pick_a_month_and_compare_it_with_the_one_before_and_the_u
     assert (k["spending"].trend == "up") == (cur.spending > prev.spending) and k["spending"].good is (cur.spending < prev.spending)
 
     cats = w.month_categories(a, a.months[5].month, eur)
-    assert cats and cats[0].width == 100 or any(c.usual_x for c in cats)                      # the biggest bar or a usual mark fills the scale
+    assert cats and max([c.width for c in cats] + [c.usual_x or 0 for c in cats]) == 100       # the biggest bar or usual mark fills the scale
     assert [c.value for c in cats] == sorted((c.value for c in cats), reverse=True)
     assert all(c.value == a.category_by_month[c.category][a.months[5].month] for c in cats)
 
@@ -163,3 +163,5 @@ def test_a_running_month_is_compared_with_all_of_the_month_before_and_stays_neut
     assert moved and all(x.good is None and " vs all of " in x.vs_prev for x in moved)
     full = {x.key: x for x in w.month_kpis(a, a.months[-2].month, eur)}
     assert all(" vs all of " not in x.vs_prev for x in full.values())
+    cats = w.month_categories(a, a.months[-1].month, eur)
+    assert all(c.direction == "flat" and (c.change == "" or c.change.startswith("usually ")) for c in cats)

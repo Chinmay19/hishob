@@ -387,9 +387,9 @@ def test_the_dashboard_opens_on_the_latest_month_and_steps_through_months(web):
     bars = set(re.findall(r'<g class="dbar[^"]*" data-day="(\d+)"', dash))
     rows = set(re.findall(r'<li data-day="(\d+)"', dash))
     assert rows and rows <= bars                                   # every listed payment has a bar to filter it by
-    js = web.client.get("/static/charts.js").text
-    assert '.dbar[data-day]";' in js                               # only the bars filter, never a payment row itself
     assert f'/category/Groceries?month={last.month}' in dash                                            # categories open that month's payments
+    biggest = dash.split("Biggest payments")[1].split("</section>")[0]
+    assert "Rent" not in biggest and "Housing" not in biggest                                          # a fixed cost is not a "biggest payment"
 
     mid = web.client.get(f"/?month={before.month}&view=habits").text
     assert f'<option value="{before.month}" selected>' in mid

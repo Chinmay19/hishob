@@ -679,13 +679,14 @@ class DayItem:
 
 
 def month_payments(rows, month: str, habits: bool) -> list[DayItem]:
-    """Every spending payment of the month (your counted part), newest first: the list a click on a day filters."""
+    """Every spending payment of the month (your counted part, a refund as a negative amount), newest first: the list a
+    click on a day filters. It adds up to the month's spending."""
     out = []
     for r in rows:
         if r.tx.month != month or r.tx.repayment or (habits and r.tx.one_off):
             continue
         amount = sum((x for kind, x in row_amounts(r.tx, r.label.kind) if kind == SPENDING), ZERO)
-        if amount > 0:
+        if amount != 0:
             out.append(DayItem(r.tx.date.day, r.txn_id, r.tx.merchant, r.tx.category, amount))
     out.sort(key=lambda x: (-x.day, -x.amount))
     return out

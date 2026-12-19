@@ -31,9 +31,10 @@ from .. import oneoffs as once
 from .. import profile as prof
 from .. import splits as spl
 from ..accounts import AccountRegistry
-from ..analysis import EVERYTHING, HABITS, analyse
+from ..analysis import EVERYTHING, HABITS, analyse, pieces
 from ..config import Settings, load_settings
 from ..core.life import Life, LifeError
+from ..models import SPENDING
 from ..parsers import load_directory
 from ..reclassify import labelled_rows, labelled_transactions, reclassify
 from ..store import Store, WrongKeyError
@@ -74,6 +75,13 @@ def why(reason: str) -> str:
     if reason.startswith("context:"):
         return "profile"
     return _REASONS.get(reason, reason)
+
+
+def _biggest(txs, fixed: set[str], habits: bool, n: int = 6) -> list:
+    """The month's biggest spending payments (your counted part), leaving out fixed costs: merchants that recur across
+    all your data. One month alone cannot tell rent from a big purchase."""
+    counted = [x for t in txs if not t.repayment and not (habits and t.one_off) for x in pieces(t)]
+    return sorted((t for t in counted if t.kind == SPENDING and t.amount < 0 and t.merchant not in fixed), key=lambda t: t.amount)[:n]
 
 
 def _year_cost(trips, year: int) -> Decimal:
@@ -234,7 +242,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                         pace=viz.pace(rows, a, habits, nav.month), day=viz.daily(rows, nav.month, eur, habits),
                         mcats=viz.month_categories(a, nav.month, eur), payments=viz.month_payments(rows, nav.month, habits),
                         merchants=[(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in ma.top_merchants[:6]] if ma else [],
-                        largest=ma.largest[:6] if ma else [], income_cats=ma.income_by_category if ma else [],
+                        largest=_biggest(in_month, {r.merchant for r in a.recurring}, habits), income_cats=ma.income_by_category if ma else [],
                         one_offs=[x for x in one_offs if x[1].month == nav.month])
         top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)

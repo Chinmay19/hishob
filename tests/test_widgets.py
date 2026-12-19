@@ -145,6 +145,9 @@ def test_daily_bars_and_payments_cover_one_month():
     assert day.bars[20].h == max(b.h for b in day.bars) and "Sat 21 Mar" in day.busiest and day.bars[6].weekend and not day.bars[1].weekend
     pays = w.month_payments(rows, "2026-03", habits=False)
     assert [p.day for p in pays] == [21, 7, 7, 2] and sum(p.amount for p in pays) == D(37)
+    refund = _rows([(date(2026, 3, 9), "5")])[0]
+    refund.tx.kind = "spending"
+    assert [(p.day, p.amount) for p in w.month_payments(rows + [refund], "2026-03", habits=False) if p.day == 9] == [(9, D(-5))]
     assert w.daily(rows, "2026-05", eur, habits=False) is None
 
 

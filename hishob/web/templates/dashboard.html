@@ -77,7 +77,7 @@
     {% else %}<p class="muted">Nothing spent this month{% if view == "habits" %} (one-offs left out){% endif %}.</p>{% endif %}
     {% if payments %}
     <div class="dayhead"><strong id="dayhead" data-all="All {{ payments|length }} payments this month">All {{ payments|length }} payments this month</strong> <button class="link" type="button" id="dayall" hidden>show all</button></div>
-    <ul class="plist daylist" id="daylist">{% for p in payments %}<li data-day="{{ p.day }}">{{ ico(icon_of(p.category), "g-" ~ group_of(p.category), "sm") }}<span class="grow"><span class="nm">{{ p.merchant }}</span><span class="small muted">{{ nav.month }}-{{ "%02d"|format(p.day) }} · <a href="/category/{{ p.category|urlencode }}?month={{ nav.month }}">{{ p.category }}</a></span></span><span class="num">{{ p.amount|eur2 }}</span></li>{% endfor %}</ul>
+    <ul class="plist daylist" id="daylist">{% for p in payments %}<li data-day="{{ p.day }}">{{ ico(icon_of(p.category), "g-" ~ group_of(p.category), "sm") }}<span class="grow"><span class="nm">{{ p.merchant }}</span><span class="small muted">{{ nav.month }}-{{ "%02d"|format(p.day) }} · <a href="/category/{{ p.category|urlencode }}?month={{ nav.month }}">{{ p.category }}</a></span></span><span class="num">{% if p.amount < 0 %}+{{ (-p.amount)|eur2 }} <span class="tag plain">refund</span>{% else %}{{ p.amount|eur2 }}{% endif %}</span></li>{% endfor %}</ul>
     {% endif %}
   </section>
   <div class="stack">

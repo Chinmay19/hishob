@@ -60,6 +60,22 @@ def eur2(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,.2f}"
 
 
+_RULE_FILES = {"rules.toml": "built-in rule", "rules.local.toml": "your rules file"}
+_REASONS = {"own-account": "your own account", "owner-name": "your name", "default": "no rule matched", "manual": "set by you"}
+
+
+def why(reason: str) -> str:
+    """A label's reason in a few words for the Why column; the page keeps the exact reason in a tooltip."""
+    if reason.startswith("rule:user:"):
+        return "your rule"
+    if reason.startswith("rule:"):
+        file = reason[5:].rsplit(":", 1)[0]
+        return _RULE_FILES.get(file, "rule file")
+    if reason.startswith("context:"):
+        return "profile"
+    return _REASONS.get(reason, reason)
+
+
 def _year_cost(trips, year: int) -> Decimal:
     """What events that ended in `year` cost you."""
     return sum((m.yours for _, m, _ in trips if m.last and m.last.year == year), Decimal(0))
@@ -142,6 +158,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["eur"] = eur
     templates.env.filters["eur2"] = eur2
+    templates.env.filters["why"] = why
     templates.env.globals.update(group_of=viz.group_of, icon_of=viz.icon_of, icons=viz.ICONS)
     token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
 

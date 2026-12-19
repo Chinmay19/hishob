@@ -372,3 +372,20 @@ def test_emptying_a_category_leaves_a_page_the_script_can_refresh(web):
     assert r.status_code == 404 and "<main>" in r.text                     # corrections.js swaps this in, then shows the Undo toast
     assert post_json(web, "/corrections/undo", {"token": out["undo"]}).status_code == 200
     assert web.client.get("/category/Travel").status_code == 200
+
+
+@pytest.mark.parametrize("reason, short", [
+    ("rule:rules.toml:17", "built-in rule"), ("rule:rules.local.toml:1", "your rules file"), ("rule:rules.demo.toml:3", "rule file"),
+    ("rule:user:7", "your rule"), ("context:4", "profile"), ("own-account", "your own account"), ("default", "no rule matched"),
+    ("something-new", "something-new"),
+])
+def test_why_column_shows_a_short_reason(reason, short):
+    from hishob.web.app import why
+    assert why(reason) == short
+
+
+def test_category_table_fits_its_card_and_keeps_the_exact_reason_in_a_tooltip(web):
+    import_all(web)
+    page = web.client.get("/category/Groceries").text
+    assert '<div class="scroll"><table class="txns fit">' in page
+    assert '<span title="rule:' in page and '<td class="acts">' in page

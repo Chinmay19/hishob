@@ -110,7 +110,7 @@
     const sync = () => {
       const n = picks().length, bar = $("bulkbar");
       if (!bar) return;
-      bar.hidden = n === 0; say($("bulkcount"), `${n} selected`);
+      bar.hidden = n === 0; const hint = $("selhint"); if (hint) hint.hidden = n > 0; say($("bulkcount"), `${n} selected`);
     };
     document.querySelectorAll(".chg").forEach((b) => b.addEventListener("click", () => {
       const tr = b.closest("tr");

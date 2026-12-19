@@ -242,7 +242,7 @@ class Store:
             date=date.fromisoformat(r["date"]), amount=from_cents(r["amount_cents"]), account=r["account"],
             source=r["source"], counterparty_name=r["counterparty_name"], counterparty_account="",
             description=r["description"], txn_type=r["txn_type"], source_file=r["filename"], ref=r["ref"],
-            counterparty_own=r["counterparty_own"])
+            counterparty_own=r["counterparty_own"], counterparty_numbered=bool(r["counterparty_hash"]))
 
     def load_with_ids(self, date_from: date | None = None, date_to: date | None = None) -> list[tuple[int, Transaction]]:
         sql = ("SELECT t.*, i.filename FROM transactions t JOIN imports i ON i.id = t.import_id "

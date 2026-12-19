@@ -402,3 +402,21 @@ def test_charts_use_data_tips_and_a_script_not_inline_titles(web):
         assert "data-tip=" in page and '<script src="/static/charts.js"></script>' in page
     js = web.client.get("/static/charts.js").text
     assert "innerHTML" not in js and "textContent" in js
+
+
+@pytest.mark.parametrize("reason, short", [
+    ("rule:rules.toml:17", "built-in rule"), ("rule:rules.local.toml:1", "your rules file"), ("rule:rules.demo.toml:3", "rule file"),
+    ("rule:user:7", "your rule"), ("context:4", "profile"), ("own-account", "your own account"), ("default", "no rule matched"),
+    ("something-new", "something-new"),
+])
+def test_why_column_shows_a_short_reason(reason, short):
+    from hishob.web.app import why
+    assert why(reason) == short
+
+
+def test_category_table_fits_its_card_and_keeps_the_exact_reason_in_a_tooltip(web):
+    import_all(web)
+    page = web.client.get("/category/Groceries").text
+    assert '<div class="scroll"><table class="txns fit">' in page
+    assert '<span title="rule:' in page and '<td class="acts">' in page
+    assert 'id="selhint"' in page and 'class="muted small acc-inline"' in page and '<td class="acc">' in page   # narrow: Account folds under the merchant

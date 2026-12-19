@@ -16,25 +16,26 @@
 </form>
 <section class="card">
   {% if rows %}
+  <p class="muted small selhint" id="selhint">Tick rows to change their category together.</p>
   <div id="bulkbar" class="bulkbar" hidden><span id="bulkcount"></span> <button class="btn small-btn" id="bulkgo" type="button">Change category…</button></div>
-  <table class="txns">
-    <thead><tr><th><input type="checkbox" id="selall" aria-label="Select all on this page"></th><th>Date</th><th>Merchant</th><th>Account</th><th class="num">Amount</th><th>Why</th><th></th></tr></thead>
+  <div class="scroll"><table class="txns fit">
+    <thead><tr><th><input type="checkbox" id="selall" aria-label="Select all on this page" title="Select all on this page"></th><th>Date</th><th>Merchant</th><th class="acc">Account</th><th class="num">Amount</th><th>Why</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr data-id="{{ r.txn_id }}" data-merchant="{{ r.tx.merchant }}" data-amount="{{ r.tx.amount|eur2 }}" data-cp="{{ 1 if r.tx.counterparty_name.strip() else 0 }}" data-cpname="{{ r.tx.counterparty_name }}">
         <td><input type="checkbox" class="pick" aria-label="Select this transaction"></td>
         <td class="nowrap">{{ r.tx.date }}</td>
-        <td>{{ r.tx.merchant }} {{ track_tags(r.tx, track[r.txn_id]) }}<div class="muted small">{{ r.tx.description[:90] }}</div></td>
-        <td>{{ r.tx.account }}</td>
+        <td class="merchant">{{ r.tx.merchant }} {{ track_tags(r.tx, track[r.txn_id]) }}<div class="muted small acc-inline">{{ r.tx.account }}</div><div class="muted small desc" title="{{ r.tx.description }}">{{ r.tx.description[:90] }}</div></td>
+        <td class="acc">{{ r.tx.account }}</td>
         {% if r.txn_id in part_of %}<td class="num neg">{{ part_of[r.txn_id][0]|eur2 }}<div class="muted small">{{ part_of[r.txn_id][1] }} · part of {{ r.tx.amount|eur2 }}</div></td>
         {% else %}<td class="num {{ 'neg' if r.tx.amount < 0 }}">{{ r.tx.amount|eur2 }}</td>{% endif %}
-        <td class="small">{% if r.txn_id in part_of %}<a href="/profile#splits">split transfer</a>{% elif r.locked %}<span class="tag">set by you</span>{% elif r.label.reason.startswith('rule:user:') %}your rule{% else %}{{ r.label.reason }}{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
-        <td class="nowrap">{% if r.txn_id not in part_of %}<button class="link chg" type="button">Change</button> <span class="muted" aria-hidden="true">·</span>{% endif %}
+        <td class="why">{% if r.txn_id in part_of %}<a href="/profile#splits">split transfer</a>{% elif r.locked %}<span class="tag">set by you</span>{% else %}<span title="{{ r.label.reason }}">{{ r.label.reason|why }}</span>{% endif %}{% if r.label.needs_review %} <span class="tag warn">check</span>{% endif %}</td>
+        <td class="acts">{% if r.txn_id not in part_of %}<button class="link chg" type="button">Change</button>{% endif %}
           {{ track_button(r.txn_id, r.tx, track[r.txn_id], "Event & sharing") }}</td>
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% if pages > 1 %}
   <p class="pager">
     {% if page_no > 1 %}<a href="?{{ query(page_no - 1) }}">&larr; Newer</a>{% endif %}

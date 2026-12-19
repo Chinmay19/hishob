@@ -60,6 +60,22 @@ def eur2(x: Decimal | int | float) -> str:
     return f"{'-' if x < 0 else ''}€{abs(x):,.2f}"
 
 
+_RULE_FILES = {"rules.toml": "built-in rule", "rules.local.toml": "your rules file"}
+_REASONS = {"own-account": "your own account", "owner-name": "your name", "default": "no rule matched", "manual": "set by you"}
+
+
+def why(reason: str) -> str:
+    """A label's reason in a few words for the Why column; the page keeps the exact reason in a tooltip."""
+    if reason.startswith("rule:user:"):
+        return "your rule"
+    if reason.startswith("rule:"):
+        file = reason[5:].rsplit(":", 1)[0]
+        return _RULE_FILES.get(file, "rule file")
+    if reason.startswith("context:"):
+        return "profile"
+    return _REASONS.get(reason, reason)
+
+
 def _year_cost(trips, year: int) -> Decimal:
     """What events that ended in `year` cost you."""
     return sum((m.yours for _, m, _ in trips if m.last and m.last.year == year), Decimal(0))
@@ -143,6 +159,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     templates.env.filters["eur"] = eur
     templates.env.filters["eur2"] = eur2
     templates.env.filters["monthname"] = lambda ym: viz.month_label(ym).split()[0]
+    templates.env.filters["why"] = why
     templates.env.globals.update(group_of=viz.group_of, icon_of=viz.icon_of, icons=viz.ICONS)
     token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
 
@@ -236,10 +253,12 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     @app.get("/inbox/items")
     def inbox_items():
         """The queue as JSON; the page builds its DOM from it with textContent only."""
+        s = settings()
         with Store(db_path) as store:
-            rows = labelled_rows(store, classifier(settings(), store))
+            rows = labelled_rows(store, classifier(s, store))
             ib = needs.build(rows)
             pairs = prof.transfer_pairs(rows)
+            by_id = {r.txn_id: r for r in rows}
             categories = fixes.category_kinds(store)
         return {
             "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
@@ -249,7 +268,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                        "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
                        "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],
             "pairs": [{"key": f"pair|{p.out_id}|{p.in_id}", "txn_ids": [p.out_id, p.in_id], "date": p.date, "amount": eur2(p.amount),
-                       "from_account": p.from_account, "to_account": p.to_account} for p in pairs],
+                       "from_account": p.from_account, "to_account": p.to_account,
+                       **prof.pair_details(p, by_id, s.registry if s else None)} for p in pairs],
         }
 
     @app.post("/inbox/transfer")

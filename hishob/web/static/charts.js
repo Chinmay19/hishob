@@ -26,27 +26,34 @@
   document.addEventListener("focusout", hide);
   addEventListener("scroll", hide, true);
 
-  // the month view: a click on a day lists only that day's payments; again (or "show all") lists them all
-  function pickDay(bar) {
-    const list = document.getElementById("daylist"), head = document.getElementById("dayhead"), all = document.getElementById("dayall");
-    const chart = document.querySelector(".chart.daily");
-    const on = bar && bar.getAttribute("aria-pressed") !== "true";
-    document.querySelectorAll(".dbar").forEach((b) => b.setAttribute("aria-pressed", String(on && b === bar)));
-    if (chart) chart.classList.toggle("picked", !!on);
+  // the month view: a click on a category (donut slice or legend) lists only its payments and shows its trend;
+  // again (or "show all") shows everything
+  function pick(el) {
+    const key = el && el.getAttribute("aria-pressed") !== "true" ? el.dataset.slice : null;
+    document.querySelectorAll(".slice, .dkey").forEach((x) => x.setAttribute("aria-pressed", String(key !== null && x.dataset.slice === key)));
+    const donut = document.querySelector(".donut");
+    if (donut) donut.classList.toggle("picked", key !== null);
+    document.querySelectorAll("[data-win]").forEach((w) => { w.hidden = w.dataset.win !== (key || "all"); });
+    const list = document.getElementById("catlist"), head = document.getElementById("listhead"), all = document.getElementById("listall");
+    const total = document.getElementById("dtotal"), sub = document.getElementById("dsub");
+    const key_el = key && document.querySelector(`.dkey[data-slice="${key}"]`);
+    if (total) total.textContent = key_el ? key_el.dataset.value : total.dataset.all;
+    if (sub) sub.textContent = key_el ? key_el.dataset.title : sub.dataset.all;
     if (!list) return;
     let n = 0;
-    for (const li of list.children) { const show = !on || li.dataset.day === bar.dataset.day; li.hidden = !show; n += show ? 1 : 0; }
-    head.textContent = on ? `${bar.dataset.tip.split(":")[0]}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
-    all.hidden = !on;
+    for (const li of list.children) { const show = !key || li.dataset.slice === key; li.hidden = !show; n += show ? 1 : 0; }
+    head.textContent = key_el ? `${key_el.dataset.title}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
+    all.hidden = !key;
   }
-  const MARK = "[data-href], .dbar[data-day]";        // the payment rows carry data-day too, but only the bars filter
+
+  const MARK = "[data-href], .slice[data-slice], .dkey[data-slice]";   // payment rows carry data-slice too, but never select
   function activate(el, e) {
     if (e.target.closest("a")) return;            // a real link inside the row does its own thing
-    if (el.matches(".dbar")) return pickDay(el);
+    if (el.matches("[data-slice]")) return pick(el);
     location.href = el.dataset.href;
   }
   document.addEventListener("click", (e) => {
-    if (e.target.closest("#dayall")) return pickDay(null);
+    if (e.target.closest("#listall")) return pick(null);
     const el = e.target.closest(MARK);
     if (el) activate(el, e);
     const s = e.target.closest("button[data-series]");
@@ -58,7 +65,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches(MARK)) { e.preventDefault(); activate(e.target, e); }
-    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest("input, select, textarea, .dbar, dialog")) {
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest("input, select, textarea, [data-slice], dialog")) {
       const a = document.querySelector(`.monthbar a[data-key="${e.key}"]`);       // ← → step through the months
       if (a) location.href = a.href;
     }

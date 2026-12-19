@@ -63,24 +63,43 @@
 </section>
 
 <div class="grid2 wide">
-  <section class="card" id="daily">
-    <h2>{{ ico(icons.calendar, "s-spending", "sm") }} Spending per day {% if day %}<small>busiest {{ day.busiest }} · click a day to see its payments</small>{% endif %}</h2>
-    {% if day %}
-    <svg class="chart daily" viewBox="0 0 {{ day.width }} {{ day.height }}" role="group" aria-label="Spending per day; each day is a button that lists its payments">
-      {% for y, label in day.ticks %}<line class="grid" x1="{{ day.left }}" x2="{{ day.width }}" y1="{{ y }}" y2="{{ y }}"/><text class="tick" x="{{ day.left - 8 }}" y="{{ y + 4 }}" text-anchor="end">{{ label }}</text>{% endfor %}
-      {% for b in day.bars %}<g class="dbar{{ ' we' if b.weekend }}" data-day="{{ b.day }}" data-tip="{{ b.tip }}" tabindex="0" role="button" aria-label="{{ b.tip }}" aria-pressed="false">
-        <rect class="hit" x="{{ b.x - 1.5 }}" y="0" width="{{ b.w + 3 }}" height="{{ day.bottom }}"/>{% if b.h > 0 %}<rect class="bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ [2, b.h]|min }}"/>{% endif %}</g>{% endfor %}
-      <line class="axis" x1="{{ day.left }}" x2="{{ day.width }}" y1="{{ day.bottom }}" y2="{{ day.bottom }}"/>
-      {% for x, label in day.labels %}<text class="tick" x="{{ x }}" y="{{ day.bottom + 18 }}" text-anchor="middle">{{ label }}</text>{% endfor %}
-    </svg>
-    <div class="legend"><span><i class="sw s-spending"></i>Weekday</span><span><i class="sw we"></i>Weekend</span></div>
+  <section class="card" id="split">
+    <h2>{{ ico(icons.pie, "s-spending", "sm") }} Spending by category <small>{{ mkpis[1].value }} · click a category to see its payments and trend</small></h2>
+    {% if slices %}
+    <div class="donutwrap">
+      <svg class="donut" viewBox="0 0 200 200" role="group" aria-label="Spending by category this month; each slice is a button">
+        {% for s in slices %}<path class="slice c-{{ s.slot }}" d="{{ s.path }}" data-slice="{{ s.key }}" data-title="{{ s.label }}" data-tip="{{ s.label }}: {{ s.value|eur }} ({{ "<1" if s.share < 0.005 else "%.0f"|format(s.share * 100) }}%){% if s.key == 'other' %} · {{ s.categories|join(', ') }}{% endif %}" tabindex="0" role="button" aria-pressed="false" aria-label="{{ s.label }}: {{ s.value|eur }}"/>{% endfor %}
+        <text class="dtotal" x="100" y="97" text-anchor="middle" id="dtotal" data-all="{{ mkpis[1].value }}">{{ mkpis[1].value }}</text>
+        <text class="dsub" x="100" y="116" text-anchor="middle" id="dsub" data-all="all categories">all categories</text>
+      </svg>
+      <ul class="dlegend">{% for s in slices %}<li><button type="button" class="dkey" data-slice="{{ s.key }}" data-title="{{ s.label }}" aria-pressed="false" data-value="{{ s.value|eur }}"><i class="sw c-{{ s.slot }}"></i><span class="nm">{{ s.label }}</span><span class="num">{{ s.value|eur }}</span><span class="small muted">{{ "<1" if s.share < 0.005 else "%.0f"|format(s.share * 100) }}%</span></button></li>{% endfor %}</ul>
+    </div>
     {% else %}<p class="muted">Nothing spent this month{% if view == "habits" %} (one-offs left out){% endif %}.</p>{% endif %}
     {% if payments %}
-    <div class="dayhead"><strong id="dayhead" data-all="All {{ payments|length }} payments this month">All {{ payments|length }} payments this month</strong> <button class="link" type="button" id="dayall" hidden>show all</button></div>
-    <ul class="plist daylist" id="daylist">{% for p in payments %}<li data-day="{{ p.day }}">{{ ico(icon_of(p.category), "g-" ~ group_of(p.category), "sm") }}<span class="grow"><span class="nm">{{ p.merchant }}</span><span class="small muted">{{ nav.month }}-{{ "%02d"|format(p.day) }} · <a href="/category/{{ p.category|urlencode }}?month={{ nav.month }}">{{ p.category }}</a></span></span><span class="num">{% if p.amount < 0 %}+{{ (-p.amount)|eur2 }} <span class="tag plain">refund</span>{% else %}{{ p.amount|eur2 }}{% endif %}</span></li>{% endfor %}</ul>
+    <div class="dayhead"><strong id="listhead" data-all="All {{ payments|length }} payments this month">All {{ payments|length }} payments this month</strong> <button class="link" type="button" id="listall" hidden>show all</button></div>
+    <ul class="plist daylist" id="catlist">{% for p in payments %}<li data-slice="{{ slice_of.get(p.category, 'other') }}" data-amount="{{ p.amount }}">{{ ico(icon_of(p.category), "g-" ~ group_of(p.category), "sm") }}<span class="grow"><span class="nm">{{ p.merchant }}</span><span class="small muted">{{ nav.month }}-{{ "%02d"|format(p.day) }} · <a href="/category/{{ p.category|urlencode }}?month={{ nav.month }}">{{ p.category }}</a></span></span><span class="num">{% if p.amount < 0 %}+{{ (-p.amount)|eur2 }} <span class="tag plain">refund</span>{% else %}{{ p.amount|eur2 }}{% endif %}</span></li>{% endfor %}</ul>
     {% endif %}
   </section>
   <div class="stack">
+    {% if wins %}
+    <section class="card" id="trend">
+      <h2>{{ ico(icons.pulse, "s-spending", "sm") }} Trend <small>3 months either side of {{ nav.label }}</small></h2>
+      {% for t in wins %}
+      <div class="win" data-win="{{ t.key }}" {% if t.key != "all" %}hidden{% endif %}>
+        <p class="winhead"><strong>{{ t.title }}</strong> {% if t.change %}<span class="small muted">{{ t.change }}</span>{% endif %}</p>
+        <svg class="chart" viewBox="0 0 {{ t.width }} {{ t.height + 20 }}" role="img" aria-label="{{ t.title }} per month around {{ nav.label }}">
+          <line class="grid" x1="0" x2="{{ t.width }}" y1="18" y2="18"/><text class="tick" x="{{ t.width }}" y="12" text-anchor="end">{{ t.top_label }}</text>
+          <line class="axis" x1="0" x2="{{ t.width }}" y1="{{ t.bottom }}" y2="{{ t.bottom }}"/>
+          {% if t.usual_y is not none %}<line class="ref" x1="0" x2="{{ t.width }}" y1="{{ t.usual_y }}" y2="{{ t.usual_y }}"/>{% endif %}
+          <polyline class="line s-spending" points="{{ t.line }}"/>
+          {% for p in t.points %}<g class="pt{{ ' partial' if p.partial }}{{ ' cur' if p.current }}" data-tip="{{ p.tip }}" data-href="/?tab=month&view={{ view }}&month={{ p.month }}"><circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11"/><circle class="dot s-spending" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ 5 if p.current else 3.5 }}"/>
+            <text class="tick{{ ' on' if p.current }}" x="{{ p.x }}" y="{{ t.bottom + 18 }}" text-anchor="middle">{{ p.label }}</text></g>{% endfor %}
+        </svg>
+      </div>
+      {% endfor %}
+      <div class="legend"><span><i class="sw s-spending"></i>Per month · click a dot to open that month</span>{% if wins[0].usual is not none %}<span><i class="sw dash"></i>Usual month</span>{% endif %}</div>
+    </section>
+    {% endif %}
     {% if pace %}{{ pace_card(pace) }}{% endif %}
     {% if income_cats %}
     <section class="card">
@@ -92,7 +111,7 @@
 </div>
 
 <section class="card" id="mcats">
-  <h2>{{ ico(icons.pie, "s-invested", "sm") }} Spending by category <small>{{ mkpis[1].value }} · the mark on each bar is your usual month · click to see the payments</small></h2>
+  <h2>{{ ico(icons.pie, "s-invested", "sm") }} Against your usual month <small>the mark on each bar is your usual month · click a category for its page</small></h2>
   {% if mcats %}
   <div class="legend"><span><i class="sw s-spending"></i>This month</span><span><i class="sw usual"></i>Usual month (median of up to 6 before)</span></div>
   <table class="bars cats mcats">

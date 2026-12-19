@@ -1,5 +1,6 @@
 """A4: the local web app. Synthetic data only; the app is driven through FastAPI's test client."""
 import json
+from decimal import Decimal as D
 from pathlib import Path
 
 import pytest
@@ -383,11 +384,13 @@ def test_the_dashboard_opens_on_the_latest_month_and_steps_through_months(web):
     assert 'aria-current="page">Month</a>' in dash and 'class="monthbar"' in dash
     assert f'<option value="{last.month}" selected>' in dash and f'month={before.month}"' in dash       # a link to the month before
     assert f"€{last.spending:,.0f}" in dash                                                             # that month's spending, not the total
-    assert 'class="chart daily"' in dash and 'data-day="1"' in dash and 'id="daylist"' in dash
+    assert 'class="donut"' in dash and 'id="catlist"' in dash and 'id="trend"' in dash and 'class="chart daily"' not in dash
     import re
-    bars = set(re.findall(r'<g class="dbar[^"]*" data-day="(\d+)"', dash))
-    rows = set(re.findall(r'<li data-day="(\d+)"', dash))
-    assert rows and rows <= bars                                   # every listed payment has a bar to filter it by
+    keys = set(re.findall(r'<path class="slice c-\w+" d="[^"]*" data-slice="(\w+)"', dash))
+    rows = re.findall(r'<li data-slice="(\w+)" data-amount="(-?[\d.]+)"', dash)
+    assert keys and {k for k, _ in rows} <= keys                     # every payment belongs to a slice that can select it
+    assert set(re.findall(r'data-win="(\w+)"', dash)) == keys | {"all"}  # and every slice has its trend
+    assert abs(sum(D(x) for _, x in rows) - last.spending) < 1        # the list adds up to the month's spending
     assert f'/category/Groceries?month={last.month}' in dash                                            # categories open that month's payments
     biggest = dash.split("Biggest payments")[1].split("</section>")[0]
     assert "Rent" not in biggest and "Housing" not in biggest                                          # a fixed cost is not a "biggest payment"

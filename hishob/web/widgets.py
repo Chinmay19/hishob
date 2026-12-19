@@ -7,6 +7,7 @@ aqua, yellow, magenta, violet; adjacent CVD dE >= 10.7 on the card surface), gra
 """
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -571,55 +572,6 @@ def month_kpis(a, month: str, eur) -> list[MonthKpi]:
 
 
 @dataclass
-class DayBar:
-    day: int
-    x: float
-    y: float
-    w: float
-    h: float
-    value: Decimal
-    tip: str
-    weekend: bool
-
-
-@dataclass
-class Daily:
-    bars: list[DayBar]
-    ticks: list[tuple[float, str]]
-    labels: list[tuple[float, str]]     # (x, day number) under some bars
-    width: int
-    height: int
-    bottom: int
-    left: int
-    busiest: str
-
-
-def daily(rows, month: str, eur, habits: bool) -> Daily | None:
-    """Spending per day of one month: a column per day, weekends marked, each one hoverable and clickable."""
-    spend = _daily_spend(rows, habits)
-    days = _days_in(month)
-    y0, m0 = int(month[:4]), int(month[5:7])
-    vals = [spend.get(date(y0, m0, d), ZERO) for d in range(1, days + 1)]
-    if not any(v > 0 for v in vals):
-        return None
-    width, height, top, bottom, left = 720, 190, 10, 160, 44
-    top_v = _nice_max(max(vals))
-    band = (width - left) / days
-    w = max(band - 3, 2)
-    bars, labels = [], []
-    for i, v in enumerate(vals):
-        d = date(y0, m0, i + 1)
-        h = max(float(max(v, ZERO)) / top_v * (bottom - top), 0)
-        x = left + band * i + (band - w) / 2
-        bars.append(DayBar(i + 1, x, bottom - h, w, h, v, f"{d:%a %d %b}: {eur(v) if v > 0 else (f'net refund {eur(-v)}' if v < 0 else 'nothing spent')}", d.weekday() >= 5))
-        if i == 0 or (i + 1) % 5 == 0:
-            labels.append((x + w / 2, str(i + 1)))
-    big = max(range(days), key=lambda i: vals[i])
-    return Daily(bars, [(bottom - f * (bottom - top), compact(top_v * f)) for f in (0, 0.5, 1)], labels, width, height, bottom, left,
-                 f"{date(y0, m0, big + 1):%a %d %b} ({eur(vals[big])})")
-
-
-@dataclass
 class CatRow:
     category: str
     group: str
@@ -679,14 +631,127 @@ class DayItem:
 
 
 def month_payments(rows, month: str, habits: bool) -> list[DayItem]:
-    """Every spending payment of the month (your counted part, a refund as a negative amount), newest first: the list a
-    click on a day filters. It adds up to the month's spending."""
+    """Every spending payment of the month (your counted part, a refund as a negative amount), newest first. A split
+    transfer gives one line per spending part, with that part's category, so a category's list adds up to its total."""
     out = []
     for r in rows:
         if r.tx.month != month or r.tx.repayment or (habits and r.tx.one_off):
             continue
+        if r.tx.parts:
+            out += [DayItem(r.tx.date.day, r.txn_id, p.name, p.category, p.amount) for p in r.tx.parts if p.kind == SPENDING and p.amount]
+            continue
         amount = sum((x for kind, x in row_amounts(r.tx, r.label.kind) if kind == SPENDING), ZERO)
         if amount != 0:
-            out.append(DayItem(r.tx.date.day, r.txn_id, r.tx.merchant, r.tx.category, amount))
+            out.append(DayItem(r.tx.date.day, r.txn_id, r.tx.merchant, r.label.category, amount))
     out.sort(key=lambda x: (-x.day, -x.amount))
+    return out
+
+
+# ------------------------------------------------------------------ the month's categories as a donut, and their trend
+SLOTS = ["blue", "orange", "aqua", "yellow", "magenta", "violet"]   # validated categorical order; "Other" is gray
+
+
+@dataclass
+class Slice:
+    key: str                  # s0..s5, or "other"
+    label: str
+    categories: list[str]
+    value: Decimal
+    share: float
+    path: str                 # the donut segment
+    slot: str                 # colour slot (blue, orange, ...) or gray
+
+
+def _arc(cx: float, cy: float, r0: float, r1: float, a0: float, a1: float) -> str:
+    """A donut segment between angles a0 and a1 (radians, 0 = top, clockwise)."""
+    if a1 - a0 >= 2 * math.pi - 1e-6:                     # one category: a full ring as two halves
+        return _arc(cx, cy, r0, r1, a0, a0 + math.pi) + " " + _arc(cx, cy, r0, r1, a0 + math.pi, a1)
+    pt = lambda r, a: (cx + r * math.sin(a), cy - r * math.cos(a))      # noqa: E731
+    big = 1 if a1 - a0 > math.pi else 0
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = pt(r1, a0), pt(r1, a1), pt(r0, a1), pt(r0, a0)
+    return (f"M{x0:.2f},{y0:.2f}A{r1},{r1} 0 {big} 1 {x1:.2f},{y1:.2f}L{x2:.2f},{y2:.2f}"
+            f"A{r0},{r0} 0 {big} 0 {x3:.2f},{y3:.2f}Z")
+
+
+def donut(a, month: str, n: int = 6) -> list[Slice]:
+    """The month's spending per category: the `n` biggest each get a slice, the rest share one gray "Other" slice."""
+    by = sorted(((c, per.get(month, ZERO)) for c, per in (getattr(a, "category_by_month", {}) or {}).items()), key=lambda x: -x[1])
+    by = [(c, v) for c, v in by if v > 0]
+    total = sum((v for _, v in by), ZERO)
+    if total <= 0:
+        return []
+    groups = [(f"s{i}", c, [c], v, SLOTS[i]) for i, (c, v) in enumerate(by[:n])]
+    rest = by[n:]
+    if len(rest) == 1:                                     # one small category is shown as itself, not as "Other"
+        groups.append((f"s{n}", rest[0][0], [rest[0][0]], rest[0][1], "gray"))
+    elif rest:
+        groups.append(("other", f"Other ({len(rest)})", [c for c, _ in rest], sum((v for _, v in rest), ZERO), "gray"))
+    out, angle, gap = [], 0.0, 0.012 if len(groups) > 1 else 0.0
+    for key, label, cats, v, slot in groups:
+        sweep = float(v / total) * 2 * math.pi
+        a0, a1 = angle + gap / 2, angle + max(sweep - gap / 2, gap)
+        out.append(Slice(key, label, cats, v, float(v / total), _arc(100, 100, 58, 92, a0, a1), slot))
+        angle += sweep
+    return out
+
+
+@dataclass
+class WindowPoint:
+    month: str
+    label: str
+    x: float
+    y: float
+    value: Decimal
+    tip: str
+    current: bool             # the selected month
+    partial: bool
+
+
+@dataclass
+class Window:
+    key: str                  # "all" or a slice key
+    title: str
+    points: list[WindowPoint]
+    line: str
+    usual: Decimal | None
+    usual_y: float | None
+    top_label: str
+    change: str               # "€40 more than usual" ...
+    width: int = 320
+    height: int = 150
+    bottom: int = 122
+
+
+def windows(a, month: str, slices: list[Slice], eur, around: int = 3) -> list[Window]:
+    """Spending from `around` months before to `around` months after the selected month (as far as there is data): for all
+    categories together and for each slice. The usual month is the median of the full months shown before the selected one."""
+    keys = [m.month for m in a.months]
+    i = keys.index(month)
+    span = a.months[max(0, i - around): i + around + 1]
+    by_cat = getattr(a, "category_by_month", {}) or {}
+    sets = [("all", "All spending", None)] + [(s.key, s.label, s.categories) for s in slices]
+    width, height, top, bottom, left, right = 320, 150, 18, 122, 12, 12
+    step = (width - left - right) / max(len(span) - 1, 1)
+    out = []
+    for key, title, cats in sets:
+        vals = [m.spending if cats is None else sum((by_cat.get(c, {}).get(m.month, ZERO) for c in cats), ZERO) for m in span]
+        top_v = _nice_max(max(max(vals), ZERO))
+
+        def y(v, top_v=top_v):
+            return bottom - max(float(v), 0.0) / top_v * (bottom - top)
+
+        pts = [WindowPoint(m.month, _month_label(m.month), left + j * step if len(span) > 1 else width / 2, y(v), v,
+                           f"{title}, {month_label(m.month)}{' (so far)' if m.partial and m.month == keys[-1] else ''}: {eur(v)}",
+                           m.month == month, m.partial) for j, (m, v) in enumerate(zip(span, vals))]
+        before = [v for m, v in zip(span, vals) if m.month < month and not m.partial]
+        usual = Decimal(median(before)) if before else None
+        cur = vals[span.index(a.months[i])]
+        if usual is None or a.months[i].partial:
+            change = f"usually {eur(usual)}" if usual is not None else ""
+        elif abs(cur - usual) < max(Decimal(5), usual / 10):
+            change = "about as usual"
+        else:
+            change = f"{eur(abs(cur - usual))} {'more' if cur > usual else 'less'} than usual"
+        out.append(Window(key, title, pts, " ".join(f"{p.x:.1f},{p.y:.1f}" for p in pts), usual,
+                          y(usual) if usual is not None else None, compact(top_v), change, width, height, bottom))
     return out

@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: month categories as a donut with their trend · hishob</title>
+<meta name="claude:search" content="A clickable mockup of a dark personal-finance dashboard month view: spending by category as a donut chart; clicking a slice lists that category's payments and shows its trend three months either side of the month. Synthetic demo data.">
+<style>:root { color-scheme: dark; --bg1: oklch(0.173 0 0); --bg2: oklch(0.1913 0 0); --bg3: oklch(0.2393 0 0); --row: color-mix(in oklab, var(--bg2) 75%, var(--bg3)); --nested: oklch(97.02% 0 0 / 6%); --track: oklch(0.2931 0 0); --fg: oklch(0.9702 0 0); --fg-muted: oklch(0.7984 0 0); --fg-subtle: oklch(0.7187 0 0); --icon: oklch(0.9702 0 0 / 80%); --icon-muted: oklch(0.9702 0 0 / 66%); --fill: oklch(97.02% 0 0 / 8%); --fill-strong: oklch(97.02% 0 0 / 20%); --border: oklch(97.02% 0 0 / 8%); --border-strong: oklch(97.02% 0 0 / 19%); --border-hover: oklch(97.02% 0 0 / 25%); --border-focus: oklch(97.02% 0 0 / 40%); --rim: oklch(97.02% 0 0 / 8%); --overlay-rim: oklch(97.02% 0 0 / 12%); --green: oklch(0.7496 0.1623 154.54); --red: oklch(0.7 0.18 24); --amber: oklch(0.7718 0.1633 69.71); --blue: oklch(0.7433 0.134 255.93); --c-blue: #338ced; --c-orange: #e76624; --c-aqua: #00a888; --c-yellow: #d28e05; --c-magenta: #e24d8b; --c-violet: #9887ef; --c-gray: oklch(0.6 0 0); --up: #53c556; --down: #eb6263; --q1: #0f4a96; --q2: #1b64be; --q3: #257de0; --q4: #519ced; --q5: #84b9f3; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; --raised: inset 0 0 0 1px var(--rim); --overlay: inset 0 0 0 1px var(--overlay-rim), 0 3px 8px oklch(0% 0 0 / 12%), 0 2px 5px oklch(0% 0 0 / 12%), 0 1px 1px oklch(0% 0 0 / 12%); }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg1); color: var(--fg); font: 465 14px/20px var(--sans); -webkit-font-smoothing: antialiased; display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+.t-sub { font-size: 14px; line-height: 20px; font-weight: 600; }
+.t-cap { font-size: 12px; line-height: 16px; }
+.t-meta { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.muted { color: var(--fg-muted); }
+.subtle { color: var(--fg-subtle); }
+.small { font-size: 12px; line-height: 16px; }
+h1 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; margin: 4px 0 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+h1 small { font-size: 13px; font-weight: 465; color: var(--fg-subtle); letter-spacing: 0; }
+h2 { font-size: 14px; line-height: 20px; font-weight: 600; margin: 0 0 12px; }
+h2 small { font-weight: 465; color: var(--fg-subtle); font-size: 12px; margin-left: 6px; }
+h3 { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-subtle); margin: 20px 0 8px; }
+p { margin: 8px 0; }
+a { color: var(--fg); text-decoration: none; text-decoration-color: var(--border-strong); }
+.wrap a:not(.btn):not(.nav) { text-decoration: underline; text-underline-offset: 3px; }
+.wrap a:not(.btn):hover { text-decoration-color: var(--fg); }
+code { font: 12px var(--mono); background: var(--nested); padding: 1px 5px; border-radius: 4px; }
+kbd { font: 11px/16px var(--mono); padding: 0 5px; border-radius: 5px; background: var(--fill); color: var(--fg-muted); box-shadow: inset 0 0 0 1px var(--border), inset 0 -1px 0 var(--border-strong); }
+.sidebar { padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.sb-head { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 12px; margin-bottom: 4px; }
+.logo { width: 24px; height: 24px; border-radius: 7px; background: var(--fg); color: var(--bg1); display: grid; place-items: center; font: 700 14px/1 var(--sans); }
+.sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+.sb-sec { margin-top: 12px; min-height: 28px; display: flex; align-items: center; padding-left: 12px; }
+.nav { display: flex; align-items: center; gap: 10px; height: 32px; padding: 4px 12px; border-radius: 10px; color: var(--fg-muted); font-weight: 500; }
+.nav svg { color: var(--icon-muted); }
+.nav:hover, .nav.on { background: var(--fill); color: var(--fg); }
+.nav.on svg { color: var(--icon); }
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sb-foot { margin-top: auto; padding: 8px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.local { display: flex; align-items: center; gap: 8px; margin: 0; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-subtle); flex: none; display: inline-block; }
+.dot.ok { background: var(--green); }
+.dot.warn { background: var(--amber); }
+.dot.bad { background: var(--red); }
+.body .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 28px 48px; }
+.wrap .crumb a { color: var(--fg-muted); text-decoration: none; }
+.wrap .crumb a:hover { color: var(--fg); }
+.card { background: var(--bg3); box-shadow: var(--raised); border-radius: 14px; padding: 0 16px 16px; margin-bottom: 12px; font-size: 13px; }
+.card > :first-child:not(h2) { margin-top: 16px; }
+.card > h2:first-child { margin: 0 -16px 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.card.empty, .empty { text-align: center; padding: 32px 16px; }
+.card.empty h2 { border: 0; margin: 0 0 4px; padding: 0; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { background: var(--bg3); box-shadow: var(--raised); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.kpi span { color: var(--fg-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.kpi strong { font: 600 26px/32px var(--sans); letter-spacing: -.02em; }
+table { width: 100%; border-collapse: separate; border-spacing: 0 1px; font-size: 13px; }
+thead th { color: var(--fg-subtle); font-size: 12px; line-height: 16px; font-weight: 500; text-align: left; padding: 6px 12px 8px; }
+tbody th, tbody td, table:not(:has(thead)) td, table:not(:has(thead)) th { text-align: left; padding: 8px 12px; background: var(--row); font-weight: 465; vertical-align: middle; }
+tbody tr > :first-child { border-radius: 0; }
+tbody tr:first-child > :first-child { border-top-left-radius: 10px; }
+tbody tr:first-child > :last-child { border-top-right-radius: 10px; }
+tbody tr:last-child > :first-child { border-bottom-left-radius: 10px; }
+tbody tr:last-child > :last-child { border-bottom-right-radius: 10px; }
+tbody tr:hover > * { background: color-mix(in oklab, var(--row) 88%, white); }
+.num { text-align: right !important; font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+thead th.num { font: 500 12px/16px var(--sans); }
+.txns .neg, .inbox .neg { color: var(--fg); }
+.txns td.num:not(.neg), .inbox .num:not(.neg) { color: var(--green); }
+.txns td.small { color: var(--fg-subtle); font-family: var(--mono); font-size: 11.5px; }
+.card:has(> .scroll > .txns.fit) { container-type: inline-size; }
+.txns.fit td.merchant { min-width: 10em; }
+@container (max-width: 760px) { .txns.fit .acc { display: none; } .txns.fit .acc-inline { display: block; } }
+.txns.fit td.acts .link { display: block; text-align: left; font-size: 12.5px; line-height: 20px; }
+.tag.ev { background: color-mix(in oklab, var(--c-aqua) 18%, transparent); color: oklch(0.8 0.12 172); }
+.bars th { width: 32%; }
+.bars th a { text-decoration: none !important; }
+.bars th a:hover { text-decoration: underline !important; }
+.bars .bar { width: 48%; }
+.bars svg { width: 100%; height: 6px; display: block; border-radius: 3px; background: var(--track); overflow: hidden; }
+.bars rect { fill: var(--fg-muted); }
+.bars tr:hover rect { fill: var(--fg); }
+.btn, button.btn { font: 500 13px/20px var(--sans); height: 30px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--fg); color: var(--bg2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none; margin: 0; }
+.btn:hover { opacity: .9; }
+.btn.ghost, button.btn.ghost { background: var(--fill); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
+.btn.ghost:hover { background: var(--fill-strong); opacity: 1; }
+.btn:disabled { opacity: .45; cursor: default; }
+.small-btn, button.small-btn { height: 26px; padding: 0 10px; font-size: 12px; background: var(--fill); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
+.small-btn:hover { background: var(--fill-strong); opacity: 1; }
+.link { background: none; border: 0; padding: 0; font: 500 13px/20px var(--sans); color: var(--fg-muted); cursor: pointer; }
+.link:hover { color: var(--fg); }
+.wrap a.btn { text-decoration: none; }
+input[type=text], input[type=search], input[type=number], input:not([type]), select, textarea { font: 465 13px/20px var(--sans); color: var(--fg); background: var(--fill); border: 0; box-shadow: inset 0 0 0 1px var(--border); border-radius: 10px; padding: 5px 12px; min-height: 30px; }
+select { padding-right: 28px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--fg-subtle) 50%), linear-gradient(135deg, var(--fg-subtle) 50%, transparent 50%); background-position: calc(100% - 15px) 13px, calc(100% - 10px) 13px; background-size: 5px 5px; background-repeat: no-repeat; }
+select option { background: var(--bg3); color: var(--fg); }
+input:hover, select:hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
+input:focus, select:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 1px var(--border-focus); }
+:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+input::placeholder { color: var(--fg-subtle); }
+input[type=checkbox], input[type=radio] { accent-color: var(--fg); width: 14px; height: 14px; margin: 0 4px 0 0; vertical-align: -2px; }
+.filters .grow { flex: 1; min-width: 200px; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.tag, .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 7px; font: 500 11.5px/16px var(--sans); white-space: nowrap; background: color-mix(in oklab, var(--blue) 18%, transparent); color: var(--blue); vertical-align: 1px; }
+.tag.warn, .b-amber { background: color-mix(in oklab, var(--amber) 18%, transparent); color: var(--amber); }
+.toggle { display: inline-flex; gap: 2px; padding: 3px; margin: -4px 0 16px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--border); }
+.toggle a { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px; border-radius: 999px; color: var(--fg-muted); font-weight: 500; font-size: 13px; text-decoration: none !important; }
+.toggle a:hover { color: var(--fg); }
+.toggle a[aria-current] { background: var(--bg3); color: var(--fg); box-shadow: var(--overlay); }
+.results .ok::before { background: var(--green); }
+.results .bad::before { background: var(--red); }
+.results .pending { color: var(--fg-subtle); }
+.results li .link { margin-left: auto; }
+dialog { border: 0; border-radius: 16px; background: var(--bg3); color: var(--fg); padding: 20px; width: min(540px, 92vw); box-shadow: var(--overlay), 0 24px 48px oklch(0% 0 0 / 40%); }
+dialog::backdrop { background: oklch(0% 0 0 / 55%); }
+dialog h2 { font-size: 16px; margin-bottom: 4px; }
+dialog label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; font-size: 12px; font-weight: 500; color: var(--fg-subtle); }
+dialog fieldset label { clear: both; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: 465; color: var(--fg); }
+dialog fieldset { border: 0; border-radius: 12px; background: var(--nested); margin: 12px 0; padding: 8px 12px; }
+dialog legend { float: left; width: 100%; padding: 4px 0; color: var(--fg-subtle); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+dialog .actions { margin-top: 16px; justify-content: flex-end; flex-direction: row-reverse; }
+.preview .num { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg); }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: min(640px, 92vw); background: var(--bg3); color: var(--fg); padding: 10px 14px; border-radius: 12px; box-shadow: var(--overlay), 0 12px 32px oklch(0% 0 0 / 45%); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; z-index: 10; }
+.toast .link { color: var(--fg); font-weight: 600; }
+.inbox { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.card > .inbox:first-child { margin-top: 16px; }
+.inbox .item { background: var(--row); border-radius: 12px; padding: 12px 14px; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s; }
+.inbox .item.active { box-shadow: inset 0 0 0 1px var(--border-focus); background: color-mix(in oklab, var(--row) 85%, white); }
+.inbox .itemhead { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+.inbox .itemhead strong { font-weight: 600; }
+.inbox .itemhead .num { font-size: 13px; }
+.inbox .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.inbox .suggest .btn { margin: 0; }
+.inbox .k { font: 11px/16px var(--mono); color: var(--fg-subtle); margin-right: 2px; }
+.inbox .acts .link kbd { margin-right: 5px; }
+.inbox .acts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.inbox select.small { font-size: 12px; min-height: 26px; padding-top: 3px; padding-bottom: 3px; background-position: calc(100% - 15px) 11px, calc(100% - 10px) 11px; }
+.inbox .pair { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+.inbox .pair { align-items: flex-start; }
+.inbox .pairbody { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.inbox .leg { display: grid; grid-template-columns: 2.5em minmax(10em, auto) 1fr; gap: 2px 12px; align-items: baseline; }
+.inbox .leg .dir { font: 600 11px/16px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--fg-subtle); }
+.inbox .leg .who { white-space: nowrap; }
+.inbox .leg .who strong { font-weight: 500; }
+.inbox .leg .desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox .check { margin: 2px 0 0; padding-left: 14px; position: relative; color: var(--fg-muted); }
+.inbox .check::before { content: ""; position: absolute; left: 0; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--fg-subtle); }
+.inbox .check.ok::before { background: var(--green); }
+.inbox .check.warn { color: var(--amber); }
+.inbox .check.warn::before { background: var(--amber); }
+.inbox .pair .acts { flex: none; padding-top: 2px; }
+.profileform .actions { grid-column: 1 / -1; }
+@media (max-width: 820px) { body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .sidebar { flex-direction: row; align-items: center; overflow-x: auto; } .sidebar nav { flex-direction: row; } .sb-sec, .sb-foot { display: none; } .frame { margin: 0 8px 8px; } .body .wrap { padding: 16px; } }
+.s-income { --c: var(--c-blue); }
+.s-spending { --c: var(--c-orange); }
+.s-invested { --c: var(--c-violet); }
+.s-savings { --c: var(--c-aqua); }
+.g-home { --c: var(--c-blue); }
+.g-food { --c: var(--c-orange); }
+.g-moving { --c: var(--c-aqua); }
+.g-life { --c: var(--c-yellow); }
+.g-people { --c: var(--c-magenta); }
+.g-admin { --c: var(--c-violet); }
+.ico { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; flex: none; color: var(--c, var(--fg-muted)); background: color-mix(in oklab, var(--c, var(--fg)) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--fg)) 22%, transparent); }
+.ico svg.i { width: 16px; height: 16px; }
+.ico.sm { width: 24px; height: 24px; border-radius: 7px; }
+.ico.sm svg.i { width: 14px; height: 14px; }
+h2 .ico { vertical-align: -6px; margin-right: 6px; }
+.card > h2:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
+.card > h2:first-child .ico { margin-right: 6px; vertical-align: 0; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+.sw.dash { background: none; border-top: 1.5px dashed var(--fg-muted); height: 0; width: 14px; border-radius: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--fg-muted); margin: 0 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.nav.on svg { color: var(--c-blue); }
+.logo { background: linear-gradient(135deg, var(--c-blue), var(--c-violet)); color: #fff; }
+.kpi { gap: 10px; }
+.kpi-top { display: flex; align-items: center; gap: 10px; color: var(--fg-muted); font-size: 13px; font-weight: 500; }
+.kpi-top span { color: var(--fg-muted); font-size: 13px; }
+.kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.delta { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 7px; font: 500 11.5px/16px var(--sans); white-space: nowrap; background: var(--fill); color: var(--fg-muted); }
+.delta.up { background: color-mix(in oklab, var(--up) 16%, transparent); color: var(--up); }
+.delta.down { background: color-mix(in oklab, var(--down) 16%, transparent); color: var(--down); }
+.grid2.wide { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.stack > .card { margin: 0; }
+.grid2 { margin-bottom: 12px; }
+.grid2 > .card { margin: 0; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .axis { stroke: var(--border-strong); stroke-width: 1; }
+.chart .tick, .cal .tick { fill: var(--fg-subtle); font: 11px var(--sans); }
+.chart .f-income { fill: var(--c-blue); }
+.chart .f-spending { fill: var(--c-orange); }
+.chart .col .hit { fill: transparent; }
+.chart .col:hover .hit { fill: var(--fill); }
+.chart .col.partial path { opacity: .55; }
+.chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ref { fill: none; stroke: var(--fg-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .end { fill: var(--c); stroke: var(--bg3); stroke-width: 2; }
+.tip { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 6px 10px; border-radius: 9px; background: var(--fg); color: var(--bg2); font: 500 12px/16px var(--sans); box-shadow: 0 6px 18px oklch(0% 0 0 / 40%); }
+[data-href], [data-slice] { cursor: pointer; }
+.daylist li[data-slice] { cursor: default; }
+.chart g:focus-visible, .chart rect:focus-visible { outline: none; }
+.chart g:focus-visible .hit { fill: var(--fill-strong); }
+.chart .col:hover path, .chart .col:focus-visible path { filter: brightness(1.15); }
+.cal rect[data-href]:hover { stroke: var(--fg); stroke-width: 1.5; }
+.legend .series { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 6px; padding: 0 2px; }
+.legend .series:focus-visible { outline: 2px solid var(--border-focus); }
+.legend .series[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+.hide-income .f-income, .hide-spending .f-spending { display: none; }
+tr.go:hover > * { background: color-mix(in oklab, var(--row) 80%, white); }
+.dashbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: -4px 0 16px; }
+.dashbar .toggle { margin: 0; }
+.monthbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.monthbar .monthtitle { margin: 0 0 0 8px; font-size: 18px; line-height: 26px; }
+.monthbar [aria-disabled] { opacity: .35; cursor: default; }
+.monthpick select { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 12.5px; background-position: calc(100% - 15px) 11px, calc(100% - 10px) 11px; }
+.c-blue { --c: var(--c-blue); }
+.c-orange { --c: var(--c-orange); }
+.c-aqua { --c: var(--c-aqua); }
+.c-yellow { --c: var(--c-yellow); }
+.c-magenta { --c: var(--c-magenta); }
+.c-violet { --c: var(--c-violet); }
+.c-gray { --c: var(--c-gray); }
+.donutwrap { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 560px) { .donutwrap { grid-template-columns: 1fr; } .donutwrap svg { max-width: 220px; margin: 0 auto; } }
+svg.donut { width: 100%; height: auto; display: block; overflow: visible; }
+.donut .slice { fill: var(--c); stroke: var(--bg3); stroke-width: 1; cursor: pointer; transition: opacity .15s, transform .15s; transform-origin: 100px 100px; }
+.donut .slice:hover, .donut .slice:focus-visible { transform: scale(1.04); outline: none; }
+.donut.picked .slice[aria-pressed="false"] { opacity: .3; }
+.donut .slice[aria-pressed="true"] { transform: scale(1.05); }
+.donut .dtotal { fill: var(--fg); font: 600 20px var(--sans); }
+.donut .dsub { fill: var(--fg-subtle); font: 11px var(--sans); }
+@media (prefers-reduced-motion: reduce) { .donut .slice { transition: none; } }
+.dlegend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.dkey { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3em; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.dkey:hover { background: var(--fill); }
+.dkey:focus-visible { outline: 2px solid var(--border-focus); }
+.dkey[aria-pressed="true"] { background: var(--fill-strong); }
+.dkey .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dkey .small { text-align: right; }
+.win .winhead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; }
+#trend .pt .hit { fill: transparent; }
+#trend .pt .dot { fill: var(--c); stroke: var(--bg3); stroke-width: 2; }
+#trend .pt:hover .dot { r: 6; }
+#trend .pt.partial .dot { opacity: .5; }
+#trend .tick.on { fill: var(--fg); font-weight: 600; }
+.dayhead { display: flex; gap: 10px; align-items: baseline; margin: 14px 0 8px; }
+.daylist { max-height: 340px; overflow: auto; border-radius: 10px; }
+.daylist .nm { font-size: 13px; }
+.mcats .usual { fill: var(--fg); }
+.mcats td.chg { width: 1%; white-space: nowrap; }
+.mcats tr:hover rect.usual { fill: var(--fg); }
+.pace-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; }
+.pace-head strong { font-size: 20px; font-weight: 500; }
+.bars.cats th a { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.bars.cats th a span { overflow: hidden; text-overflow: ellipsis; }
+h1 .ico { align-self: center; }
+.bars.cats th .ico { width: 26px; height: 26px; border-radius: 8px; }
+.bars.cats th .ico svg.i { width: 14px; height: 14px; }
+.bars.cats rect { fill: var(--c); }
+.bars.cats tr:hover rect { fill: var(--c); opacity: .85; }
+svg.cal { width: 100%; height: auto; display: block; }
+.cal rect.l0, .cell.l0 { fill: var(--fill); background: var(--fill); }
+.l1 { fill: var(--q1); background: var(--q1); }
+.l2 { fill: var(--q2); background: var(--q2); }
+.l4 { fill: var(--q4); background: var(--q4); }
+.cal rect:hover { stroke: var(--fg); stroke-width: 1.5; }
+.legend.scale { gap: 4px; align-items: center; margin-top: 10px; }
+.legend.scale span { margin: 0 4px; }
+.plist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1px; }
+.plist li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--row); }
+.plist li:first-child { border-radius: 10px 10px 0 0; }
+.plist li:last-child { border-radius: 0 0 10px 10px; }
+.plist li:only-child { border-radius: 10px; }
+.plist .grow { flex: 1; display: flex; flex-direction: column; }
+.plist .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox .suggest .dot { width: 7px; height: 7px; background: var(--c); margin-right: 6px; }
+.splithead .link { margin-left: auto; }
+.splitrule .parts .nm { display: inline-block; min-width: 10em; }
+.trend { display: block; padding: 12px; border-radius: 12px; background: var(--nested); color: var(--fg); text-decoration: none; }
+.trend:hover { background: var(--fill); }
+.trendhead .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.delta.flat { background: var(--fill); color: var(--fg-subtle); }
+.chart .pt .hit { fill: transparent; }
+.chart .pt .dot { fill: var(--c); stroke: var(--nested); stroke-width: 2; }
+.chart .pt:hover .dot { r: 4.5; }
+.chart .pt.partial .dot { opacity: .45; }
+.wrap a.trend { text-decoration: none; }
+.trend:hover .nm { text-decoration: underline; }
+.mock-note { font-size: 12.5px; color: var(--amber); margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: color-mix(in oklab, var(--amber) 8%, transparent); }
+</style></head>
+<body>
+<aside class="sidebar">
+    <a class="sb-head" href="/"><span class="logo" aria-hidden="true">h</span><span class="t-sub">hishob</span></a>
+    <nav aria-label="Main">
+      <div class="sb-sec t-meta subtle">Overview</div>
+      <a class="nav on" href="/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z"/></svg>Dashboard</a>
+      <a class="nav" href="/inbox" ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2.5-8h11L20 13M4 13v6h16v-6M4 13h4.5l1.5 2.5h4l1.5-2.5H20"/></svg>Inbox</a>
+      <div class="sb-sec t-meta subtle">Context</div>
+      <a class="nav" href="/events" ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5v4M15 3.5v4"/></svg>Events</a>
+      <a class="nav" href="/profile" ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/></svg>Profile</a>
+      <div class="sb-sec t-meta subtle">Data</div>
+      <a class="nav" href="/imports" ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4.5 14v6h15v-6"/></svg>Imports</a>
+    </nav>
+    <div class="sb-foot">
+      <span class="badge b-amber">Mockup · demo data</span>
+      <p class="t-cap subtle local"><span class="dot ok" aria-hidden="true"></span>Runs on this computer only</p>
+    </div>
+  </aside>
+<div class="frame"><div class="body"><div class="wrap"><p class="mock-note" id="mocknote"></p><main id="main"></main></div></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+{
+const PAGES = {"month|2025-12": "\n<h1>Dashboard <small>2024-12-28 to 2025-12-28 · 809 transactions</small></h1><div class=\"dashbar\"><nav class=\"toggle tabs\" aria-label=\"Period\"><a href=\"/?tab=month&view=everything&amp;month=2025-12\" aria-current=\"page\">Month</a><a href=\"/?tab=lifetime&view=everything\" >Lifetime</a></nav><nav class=\"toggle\" aria-label=\"View\"><a href=\"/?tab=month&view=everything&amp;month=2025-12\" aria-current=\"page\">Everything</a><a href=\"/?tab=month&view=habits&amp;month=2025-12\" >Habits <span class=\"muted\">(without one-offs)</span></a></nav></div><div class=\"monthbar\"><a class=\"btn ghost small-btn\" href=\"/?tab=month&view=everything&month=2025-11\" aria-label=\"Previous month\" data-key=\"ArrowLeft\">‹ Nov</a><form method=\"get\" class=\"monthpick\"><input type=\"hidden\" name=\"tab\" value=\"month\"><input type=\"hidden\" name=\"view\" value=\"everything\"><select name=\"month\" aria-label=\"Month\" data-autosubmit><option value=\"2025-12\" selected>Dec 2025</option><option value=\"2025-11\" >Nov 2025</option><option value=\"2025-10\" >Oct 2025</option><option value=\"2025-09\" >Sep 2025</option><option value=\"2025-08\" >Aug 2025</option><option value=\"2025-07\" >Jul 2025</option><option value=\"2025-06\" >Jun 2025</option><option value=\"2025-05\" >May 2025</option><option value=\"2025-04\" >Apr 2025</option><option value=\"2025-03\" >Mar 2025</option><option value=\"2025-02\" >Feb 2025</option><option value=\"2025-01\" >Jan 2025</option><option value=\"2024-12\" >Dec 2024</option></select><noscript><button class=\"btn small-btn\" type=\"submit\">Show</button></noscript></form><span class=\"btn ghost small-btn\" aria-disabled=\"true\">›</span><h2 class=\"monthtitle\">December 2025 <small>so far · day 28 of 31</small></h2></div><section class=\"kpis\"><div class=\"kpi s-income\"><div class=\"kpi-top\"><i data-i=\"0\" class=\"ico s-income \"></i><span>Income</span></div><strong>€4,216</strong><div class=\"kpi-foot\"><span class=\"delta \">→ same as Nov</span><span class=\"small muted\">usual €4,216</span></div></div><div class=\"kpi s-spending\"><div class=\"kpi-top\"><i data-i=\"1\" class=\"ico s-spending \"></i><span>Spending</span></div><strong>€2,716</strong><div class=\"kpi-foot\"><span class=\"delta \">↓ −€234 vs all of Nov</span><span class=\"small muted\">usual €2,861</span></div></div><div class=\"kpi s-invested\"><div class=\"kpi-top\"><i data-i=\"2\" class=\"ico s-invested \"></i><span>Invested</span></div><strong>€300</strong><div class=\"kpi-foot\"><span class=\"delta \">→ same as Nov</span><span class=\"small muted\">usual €300</span></div></div><div class=\"kpi s-savings\"><div class=\"kpi-top\"><i data-i=\"3\" class=\"ico s-savings \"></i><span>Savings rate</span></div><strong>36%</strong><div class=\"kpi-foot\"><span class=\"delta \">↑ +6 pts vs all of Nov</span><span class=\"small muted\">usual 32%</span></div></div></section><div class=\"grid2 wide\"><section class=\"card\" id=\"split\"><h2><i data-i=\"3\" class=\"ico s-spending sm\"></i> Spending by category <small>€2,716 · click a category to see its payments and trend</small></h2><div class=\"donutwrap\"><svg class=\"donut\" viewBox=\"0 0 200 200\" role=\"group\" aria-label=\"Spending by category this month; each slice is a button\"><path class=\"slice c-blue\" d=\"M100.55,8.00A92,92 0 0 1 102.29,191.97L101.44,157.98A58,58 0 0 0 100.35,42.00Z\" data-slice=\"s0\" data-title=\"Housing\" data-tip=\"Housing: €1,350 (50%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Housing: €1,350\"/><path class=\"slice c-orange\" d=\"M101.19,191.99A92,92 0 0 1 29.99,159.68L55.86,137.63A58,58 0 0 0 100.75,158.00Z\" data-slice=\"s1\" data-title=\"Groceries\" data-tip=\"Groceries: €385 (14%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Groceries: €385\"/><path class=\"slice c-aqua\" d=\"M29.28,158.84A92,92 0 0 1 9.49,116.47L42.94,110.39A58,58 0 0 0 55.41,137.09Z\" data-slice=\"s2\" data-title=\"Dining out\" data-tip=\"Dining out: €227 (8%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Dining out: €227\"/><path class=\"slice c-yellow\" d=\"M9.30,115.39A92,92 0 0 1 11.65,74.35L44.30,83.83A58,58 0 0 0 42.82,109.70Z\" data-slice=\"s3\" data-title=\"Family transfers\" data-tip=\"Family transfers: €200 (7%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Family transfers: €200\"/><path class=\"slice c-magenta\" d=\"M11.96,73.29A92,92 0 0 1 24.68,47.17L52.52,66.69A58,58 0 0 0 44.50,83.16Z\" data-slice=\"s4\" data-title=\"Insurance\" data-tip=\"Insurance: €142 (5%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Insurance: €142\"/><path class=\"slice c-violet\" d=\"M25.32,46.27A92,92 0 0 1 42.87,27.88L63.99,54.54A58,58 0 0 0 52.92,66.12Z\" data-slice=\"s5\" data-title=\"Utilities\" data-tip=\"Utilities: €125 (5%)\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Utilities: €125\"/><path class=\"slice c-gray\" d=\"M43.74,27.20A92,92 0 0 1 99.45,8.00L99.65,42.00A58,58 0 0 0 64.53,54.11Z\" data-slice=\"other\" data-title=\"Other (6)\" data-tip=\"Other (6): €287 (11%) · Food delivery, Transport, Health &amp; personal care, Subscriptions, Shopping, Bank &amp; card fees\" tabindex=\"0\" role=\"button\" aria-pressed=\"false\" aria-label=\"Other (6): €287\"/><text class=\"dtotal\" x=\"100\" y=\"97\" text-anchor=\"middle\" id=\"dtotal\" data-all=\"€2,716\">€2,716</text><text class=\"dsub\" x=\"100\" y=\"116\" text-anchor=\"middle\" id=\"dsub\" data-all=\"all categories\">all categories</text></svg><ul class=\"dlegend\"><li><button type=\"button\" class=\"dkey\" data-slice=\"s0\" data-title=\"Housing\" aria-pressed=\"false\" data-value=\"€1,350\"><i class=\"sw c-blue\"></i><span class=\"nm\">Housing</span><span class=\"num\">€1,350</span><span class=\"small muted\">50%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"s1\" data-title=\"Groceries\" aria-pressed=\"false\" data-value=\"€385\"><i class=\"sw c-orange\"></i><span class=\"nm\">Groceries</span><span class=\"num\">€385</span><span class=\"small muted\">14%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"s2\" data-title=\"Dining out\" aria-pressed=\"false\" data-value=\"€227\"><i class=\"sw c-aqua\"></i><span class=\"nm\">Dining out</span><span class=\"num\">€227</span><span class=\"small muted\">8%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"s3\" data-title=\"Family transfers\" aria-pressed=\"false\" data-value=\"€200\"><i class=\"sw c-yellow\"></i><span class=\"nm\">Family transfers</span><span class=\"num\">€200</span><span class=\"small muted\">7%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"s4\" data-title=\"Insurance\" aria-pressed=\"false\" data-value=\"€142\"><i class=\"sw c-magenta\"></i><span class=\"nm\">Insurance</span><span class=\"num\">€142</span><span class=\"small muted\">5%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"s5\" data-title=\"Utilities\" aria-pressed=\"false\" data-value=\"€125\"><i class=\"sw c-violet\"></i><span class=\"nm\">Utilities</span><span class=\"num\">€125</span><span class=\"small muted\">5%</span></button></li><li><button type=\"button\" class=\"dkey\" data-slice=\"other\" data-title=\"Other (6)\" aria-pressed=\"false\" data-value=\"€287\"><i class=\"sw c-gray\"></i><span class=\"nm\">Other (6)</span><span class=\"num\">€287</span><span class=\"small muted\">11%</span></button></li></ul></div><div class=\"dayhead\"><strong id=\"listhead\" data-all=\"All 33 payments this month\">All 33 payments this month</strong><button class=\"link\" type=\"button\" id=\"listall\" hidden>show all</button></div><ul class=\"plist daylist\" id=\"catlist\"><li data-slice=\"s1\" data-amount=\"75.76\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">2025-12-28 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€75.76</span></li><li data-slice=\"other\" data-amount=\"24.69\"><i data-i=\"5\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Etos Amsterdam</span><span class=\"small muted\">2025-12-28 · <a href=\"/category/Health%20%26%20personal%20care?month=2025-12\">Health &amp; personal care</a></span></span><span class=\"num\">€24.69</span></li><li data-slice=\"s2\" data-amount=\"7.64\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Starbucks Centraal</span><span class=\"small muted\">2025-12-27 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€7.64</span></li><li data-slice=\"other\" data-amount=\"6.50\"><i data-i=\"7\" class=\"ico g-admin sm\"></i><span class=\"grow\"><span class=\"nm\">Amex membership fee</span><span class=\"small muted\">2025-12-27 · <a href=\"/category/Bank%20%26%20card%20fees?month=2025-12\">Bank &amp; card fees</a></span></span><span class=\"num\">€6.50</span></li><li data-slice=\"s2\" data-amount=\"72.68\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Sushi Bar Kita</span><span class=\"small muted\">2025-12-26 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€72.68</span></li><li data-slice=\"other\" data-amount=\"22.25\"><i data-i=\"8\" class=\"ico g-moving sm\"></i><span class=\"grow\"><span class=\"nm\">Trains &amp; public transport</span><span class=\"small muted\">2025-12-26 · <a href=\"/category/Transport?month=2025-12\">Transport</a></span></span><span class=\"num\">€22.25</span></li><li data-slice=\"s1\" data-amount=\"49.30\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">2025-12-25 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€49.30</span></li><li data-slice=\"s1\" data-amount=\"52.49\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Picnic</span><span class=\"small muted\">2025-12-23 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€52.49</span></li><li data-slice=\"s1\" data-amount=\"73.51\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">2025-12-21 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€73.51</span></li><li data-slice=\"other\" data-amount=\"2.99\"><i data-i=\"9\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Apple.Com/Bill</span><span class=\"small muted\">2025-12-20 · <a href=\"/category/Subscriptions?month=2025-12\">Subscriptions</a></span></span><span class=\"num\">€2.99</span></li><li data-slice=\"s2\" data-amount=\"5.28\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Starbucks Centraal</span><span class=\"small muted\">2025-12-18 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€5.28</span></li><li data-slice=\"s2\" data-amount=\"66.77\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Burger King Centrum</span><span class=\"small muted\">2025-12-17 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€66.77</span></li><li data-slice=\"other\" data-amount=\"17.51\"><i data-i=\"8\" class=\"ico g-moving sm\"></i><span class=\"grow\"><span class=\"nm\">Trains &amp; public transport</span><span class=\"small muted\">2025-12-17 · <a href=\"/category/Transport?month=2025-12\">Transport</a></span></span><span class=\"num\">€17.51</span></li><li data-slice=\"s1\" data-amount=\"81.61\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn XL</span><span class=\"small muted\">2025-12-16 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€81.61</span></li><li data-slice=\"s1\" data-amount=\"27.92\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn XL</span><span class=\"small muted\">2025-12-14 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€27.92</span></li><li data-slice=\"other\" data-amount=\"13.99\"><i data-i=\"9\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Netflix.Com</span><span class=\"small muted\">2025-12-14 · <a href=\"/category/Subscriptions?month=2025-12\">Subscriptions</a></span></span><span class=\"num\">€13.99</span></li><li data-slice=\"other\" data-amount=\"32.25\"><i data-i=\"10\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Uber Eats</span><span class=\"small muted\">2025-12-13 · <a href=\"/category/Food%20delivery?month=2025-12\">Food delivery</a></span></span><span class=\"num\">€32.25</span></li><li data-slice=\"s1\" data-amount=\"24.08\"><i data-i=\"4\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Jumbo Zuid</span><span class=\"small muted\">2025-12-13 · <a href=\"/category/Groceries?month=2025-12\">Groceries</a></span></span><span class=\"num\">€24.08</span></li><li data-slice=\"other\" data-amount=\"34.99\"><i data-i=\"5\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Basic-Fit Amsterdam</span><span class=\"small muted\">2025-12-12 · <a href=\"/category/Health%20%26%20personal%20care?month=2025-12\">Health &amp; personal care</a></span></span><span class=\"num\">€34.99</span></li><li data-slice=\"s2\" data-amount=\"68.18\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Sushi Bar Kita</span><span class=\"small muted\">2025-12-11 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€68.18</span></li><li data-slice=\"other\" data-amount=\"31.65\"><i data-i=\"10\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Uber Eats</span><span class=\"small muted\">2025-12-11 · <a href=\"/category/Food%20delivery?month=2025-12\">Food delivery</a></span></span><span class=\"num\">€31.65</span></li><li data-slice=\"other\" data-amount=\"4.99\"><i data-i=\"9\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Amazon Prime</span><span class=\"small muted\">2025-12-09 · <a href=\"/category/Subscriptions?month=2025-12\">Subscriptions</a></span></span><span class=\"num\">€4.99</span></li><li data-slice=\"other\" data-amount=\"45.44\"><i data-i=\"10\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Uber Eats</span><span class=\"small muted\">2025-12-08 · <a href=\"/category/Food%20delivery?month=2025-12\">Food delivery</a></span></span><span class=\"num\">€45.44</span></li><li data-slice=\"s5\" data-amount=\"29.00\"><i data-i=\"11\" class=\"ico g-home sm\"></i><span class=\"grow\"><span class=\"nm\">Telecom / internet</span><span class=\"small muted\">2025-12-08 · <a href=\"/category/Utilities?month=2025-12\">Utilities</a></span></span><span class=\"num\">€29.00</span></li><li data-slice=\"other\" data-amount=\"17.49\"><i data-i=\"12\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Amazon</span><span class=\"small muted\">2025-12-08 · <a href=\"/category/Shopping?month=2025-12\">Shopping</a></span></span><span class=\"num\">€17.49</span></li><li data-slice=\"other\" data-amount=\"11.60\"><i data-i=\"8\" class=\"ico g-moving sm\"></i><span class=\"grow\"><span class=\"nm\">Trains &amp; public transport</span><span class=\"small muted\">2025-12-08 · <a href=\"/category/Transport?month=2025-12\">Transport</a></span></span><span class=\"num\">€11.60</span></li><li data-slice=\"s2\" data-amount=\"6.80\"><i data-i=\"6\" class=\"ico g-food sm\"></i><span class=\"grow\"><span class=\"nm\">Starbucks Centraal</span><span class=\"small muted\">2025-12-06 · <a href=\"/category/Dining%20out?month=2025-12\">Dining out</a></span></span><span class=\"num\">€6.80</span></li><li data-slice=\"s5\" data-amount=\"96.00\"><i data-i=\"11\" class=\"ico g-home sm\"></i><span class=\"grow\"><span class=\"nm\">Energy &amp; water</span><span class=\"small muted\">2025-12-05 · <a href=\"/category/Utilities?month=2025-12\">Utilities</a></span></span><span class=\"num\">€96.00</span></li><li data-slice=\"s3\" data-amount=\"200.00\"><i data-i=\"13\" class=\"ico g-people sm\"></i><span class=\"grow\"><span class=\"nm\">Partner</span><span class=\"small muted\">2025-12-03 · <a href=\"/category/Family%20transfers?month=2025-12\">Family transfers</a></span></span><span class=\"num\">€200.00</span></li><li data-slice=\"other\" data-amount=\"11.99\"><i data-i=\"9\" class=\"ico g-life sm\"></i><span class=\"grow\"><span class=\"nm\">Spotify</span><span class=\"small muted\">2025-12-03 · <a href=\"/category/Subscriptions?month=2025-12\">Subscriptions</a></span></span><span class=\"num\">€11.99</span></li><li data-slice=\"other\" data-amount=\"8.70\"><i data-i=\"8\" class=\"ico g-moving sm\"></i><span class=\"grow\"><span class=\"nm\">Trains &amp; public transport</span><span class=\"small muted\">2025-12-02 · <a href=\"/category/Transport?month=2025-12\">Transport</a></span></span><span class=\"num\">€8.70</span></li><li data-slice=\"s0\" data-amount=\"1350.00\"><i data-i=\"14\" class=\"ico g-home sm\"></i><span class=\"grow\"><span class=\"nm\">Rent</span><span class=\"small muted\">2025-12-01 · <a href=\"/category/Housing?month=2025-12\">Housing</a></span></span><span class=\"num\">€1,350.00</span></li><li data-slice=\"s4\" data-amount=\"142.30\"><i data-i=\"15\" class=\"ico g-home sm\"></i><span class=\"grow\"><span class=\"nm\">Health / other insurance</span><span class=\"small muted\">2025-12-01 · <a href=\"/category/Insurance?month=2025-12\">Insurance</a></span></span><span class=\"num\">€142.30</span></li></ul></section><div class=\"stack\"><section class=\"card\" id=\"trend\"><h2><i data-i=\"16\" class=\"ico s-spending sm\"></i> Trend <small>3 months either side of December 2025</small></h2><div class=\"win\" data-win=\"all\" ><p class=\"winhead\"><strong>All spending</strong><span class=\"small muted\">usually €2,950</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"All spending per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€4K</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"45.29012\" y2=\"45.29012\"/><polyline class=\"line s-spending\" points=\"12.0,28.0 110.7,52.4 209.3,45.3 308.0,51.4\"/><g class=\"pt\" data-tip=\"All spending, Sep 2025: €3,614\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"28.036519999999996\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"28.036519999999996\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"All spending, Oct 2025: €2,678\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"52.3746\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"52.3746\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"All spending, Nov 2025: €2,950\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"45.29012\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"45.29012\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"All spending, Dec 2025 (so far): €2,716\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"51.37490000000001\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"51.37490000000001\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s0\" hidden><p class=\"winhead\"><strong>Housing</strong><span class=\"small muted\">usually €1,350</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Housing per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€1.5K</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"28.39999999999999\" y2=\"28.39999999999999\"/><polyline class=\"line s-spending\" points=\"12.0,28.4 110.7,28.4 209.3,28.4 308.0,28.4\"/><g class=\"pt\" data-tip=\"Housing, Sep 2025: €1,350\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"28.39999999999999\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"28.39999999999999\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Housing, Oct 2025: €1,350\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"28.39999999999999\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"28.39999999999999\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Housing, Nov 2025: €1,350\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"28.39999999999999\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"28.39999999999999\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Housing, Dec 2025 (so far): €1,350\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"28.39999999999999\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"28.39999999999999\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s1\" hidden><p class=\"winhead\"><strong>Groceries</strong><span class=\"small muted\">usually €323</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Groceries per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€500</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"54.82432\" y2=\"54.82432\"/><polyline class=\"line s-spending\" points=\"12.0,57.8 110.7,54.8 209.3,33.4 308.0,42.0\"/><g class=\"pt\" data-tip=\"Groceries, Sep 2025: €309\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"57.77168\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"57.77168\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Groceries, Oct 2025: €323\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"54.82432\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"54.82432\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Groceries, Nov 2025: €426\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"33.38784000000001\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"33.38784000000001\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Groceries, Dec 2025 (so far): €385\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"41.988640000000004\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"41.988640000000004\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s2\" hidden><p class=\"winhead\"><strong>Dining out</strong><span class=\"small muted\">usually €257</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Dining out per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€300</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"32.9032\" y2=\"32.9032\"/><polyline class=\"line s-spending\" points=\"12.0,32.9 110.7,37.5 209.3,31.1 308.0,43.2\"/><g class=\"pt\" data-tip=\"Dining out, Sep 2025: €257\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"32.9032\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"32.9032\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Dining out, Oct 2025: €244\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"37.534666666666666\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"37.534666666666666\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Dining out, Nov 2025: €262\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"31.086666666666673\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"31.086666666666673\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Dining out, Dec 2025 (so far): €227\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"43.18533333333333\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"43.18533333333333\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s3\" hidden><p class=\"winhead\"><strong>Family transfers</strong><span class=\"small muted\">usually €200</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Family transfers per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€200</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"18.0\" y2=\"18.0\"/><polyline class=\"line s-spending\" points=\"12.0,18.0 110.7,18.0 209.3,18.0 308.0,18.0\"/><g class=\"pt\" data-tip=\"Family transfers, Sep 2025: €200\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"18.0\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"18.0\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Family transfers, Oct 2025: €200\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"18.0\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"18.0\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Family transfers, Nov 2025: €200\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"18.0\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"18.0\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Family transfers, Dec 2025 (so far): €200\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"18.0\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"18.0\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s4\" hidden><p class=\"winhead\"><strong>Insurance</strong><span class=\"small muted\">usually €142</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Insurance per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€150</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"23.338666666666654\" y2=\"23.338666666666654\"/><polyline class=\"line s-spending\" points=\"12.0,23.3 110.7,23.3 209.3,23.3 308.0,23.3\"/><g class=\"pt\" data-tip=\"Insurance, Sep 2025: €142\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"23.338666666666654\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"23.338666666666654\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Insurance, Oct 2025: €142\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"23.338666666666654\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"23.338666666666654\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Insurance, Nov 2025: €142\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"23.338666666666654\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"23.338666666666654\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Insurance, Dec 2025 (so far): €142\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"23.338666666666654\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"23.338666666666654\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"s5\" hidden><p class=\"winhead\"><strong>Utilities</strong><span class=\"small muted\">usually €125</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Utilities per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€150</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"35.33333333333333\" y2=\"35.33333333333333\"/><polyline class=\"line s-spending\" points=\"12.0,35.3 110.7,35.3 209.3,35.3 308.0,35.3\"/><g class=\"pt\" data-tip=\"Utilities, Sep 2025: €125\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"35.33333333333333\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"35.33333333333333\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Utilities, Oct 2025: €125\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"35.33333333333333\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"35.33333333333333\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Utilities, Nov 2025: €125\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"35.33333333333333\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"35.33333333333333\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Utilities, Dec 2025 (so far): €125\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"35.33333333333333\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"35.33333333333333\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"win\" data-win=\"other\" hidden><p class=\"winhead\"><strong>Other (6)</strong><span class=\"small muted\">usually €403</span></p><svg class=\"chart\" viewBox=\"0 0 320 170\" role=\"img\" aria-label=\"Other (6) per month around December 2025\"><line class=\"grid\" x1=\"0\" x2=\"320\" y1=\"18\" y2=\"18\"/><text class=\"tick\" x=\"320\" y=\"12\" text-anchor=\"end\">€500</text><line class=\"axis\" x1=\"0\" x2=\"320\" y1=\"122\" y2=\"122\"/><line class=\"ref\" x1=\"0\" x2=\"320\" y1=\"38.19471999999999\" y2=\"38.19471999999999\"/><polyline class=\"line s-spending\" points=\"12.0,38.2 110.7,28.3 209.3,44.4 308.0,62.3\"/><g class=\"pt\" data-tip=\"Other (6), Sep 2025: €403\" data-href=\"/?tab=month&view=everything&month=2025-09\"><circle class=\"hit\" cx=\"12.0\" cy=\"38.19471999999999\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"12.0\" cy=\"38.19471999999999\" r=\"3.5\"/><text class=\"tick\" x=\"12.0\" y=\"140\" text-anchor=\"middle\">Sep</text></g><g class=\"pt\" data-tip=\"Other (6), Oct 2025: €450\" data-href=\"/?tab=month&view=everything&month=2025-10\"><circle class=\"hit\" cx=\"110.66666666666667\" cy=\"28.29808\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"110.66666666666667\" cy=\"28.29808\" r=\"3.5\"/><text class=\"tick\" x=\"110.66666666666667\" y=\"140\" text-anchor=\"middle\">Oct</text></g><g class=\"pt\" data-tip=\"Other (6), Nov 2025: €373\" data-href=\"/?tab=month&view=everything&month=2025-11\"><circle class=\"hit\" cx=\"209.33333333333334\" cy=\"44.35152000000001\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"209.33333333333334\" cy=\"44.35152000000001\" r=\"3.5\"/><text class=\"tick\" x=\"209.33333333333334\" y=\"140\" text-anchor=\"middle\">Nov</text></g><g class=\"pt partial cur\" data-tip=\"Other (6), Dec 2025 (so far): €287\" data-href=\"/?tab=month&view=everything&month=2025-12\"><circle class=\"hit\" cx=\"308.0\" cy=\"62.29776000000001\" r=\"11\"/><circle class=\"dot s-spending\" cx=\"308.0\" cy=\"62.29776000000001\" r=\"5\"/><text class=\"tick on\" x=\"308.0\" y=\"140\" text-anchor=\"middle\">Dec</text></g></svg></div><div class=\"legend\"><span><i class=\"sw s-spending\"></i>Per month · click a dot to open that month</span><span><i class=\"sw dash\"></i>Usual month</span></div></section><section class=\"card\"><h2><i data-i=\"17\" class=\"ico s-spending sm\"></i> Spending pace <small>Dec 2025, day 28 of 31</small></h2><p class=\"pace-head\"><strong>€2,716</strong><span class=\"muted\">spent · typical by now €2,830</span><span class=\"delta up\">↓ €113 under</span></p><svg class=\"chart\" viewBox=\"0 0 360 180\" role=\"img\" aria-label=\"Cumulative spending this month against a typical month\"><line class=\"grid\" x1=\"40\" x2=\"360\" y1=\"150\" y2=\"150\"/><text class=\"tick\" x=\"32\" y=\"154\" text-anchor=\"end\">€0</text><line class=\"grid\" x1=\"40\" x2=\"360\" y1=\"80.0\" y2=\"80.0\"/><text class=\"tick\" x=\"32\" y=\"84.0\" text-anchor=\"end\">€1.5K</text><line class=\"grid\" x1=\"40\" x2=\"360\" y1=\"10\" y2=\"10\"/><text class=\"tick\" x=\"32\" y=\"14\" text-anchor=\"end\">€3K</text><polyline class=\"ref\" points=\"40.0,78.6 50.4,75.6 60.8,63.7 71.2,62.8 81.6,57.7 92.0,55.8 102.4,53.8 112.8,50.5 123.2,49.4 133.6,48.1 144.0,45.6 154.4,42.4 164.8,41.1 175.2,40.4 185.6,38.9 196.0,38.1 206.4,36.1 216.8,30.7 227.2,27.6 237.6,27.4 248.0,27.4 258.4,23.0 268.8,21.6 279.2,20.1 289.6,19.9 300.0,19.6 310.4,18.7 320.8,18.0 331.2,16.8 341.6,16.8 352.0,16.5\"/><polyline class=\"line s-spending\" points=\"40.0,80.4 50.4,80.0 60.8,70.1 71.2,70.1 81.6,65.6 92.0,65.3 102.4,65.3 112.8,60.4 123.2,60.2 133.6,60.2 144.0,55.5 154.4,53.9 164.8,51.3 175.2,49.3 185.6,49.3 196.0,45.5 206.4,41.6 216.8,41.3 227.2,41.3 237.6,41.2 248.0,37.8 258.4,37.8 268.8,35.3 279.2,35.3 289.6,33.0 300.0,28.6 310.4,27.9 320.8,23.2\"/><circle class=\"end s-spending\" cx=\"320.8\" cy=\"23.23700000000001\" r=\"4.5\" data-tip=\"€2,716 spent by day 28\"/><text class=\"tick\" x=\"40\" y=\"168\">1</text><text class=\"tick\" x=\"352\" y=\"168\" text-anchor=\"end\">31</text></svg><div class=\"legend\"><span><i class=\"sw s-spending\"></i>This month</span><span><i class=\"sw dash\"></i>Typical month (€2,861)</span></div></section><section class=\"card\"><h2><i data-i=\"0\" class=\"ico s-income sm\"></i> Income <small>€4,216</small></h2><ul class=\"plist\"><li><span class=\"grow\"><span class=\"nm\"><a href=\"/category/Salary?month=2025-12\">Salary</a></span></span><span class=\"num\">€4,216</span></li></ul></section></div></div><section class=\"card\" id=\"mcats\"><h2><i data-i=\"3\" class=\"ico s-invested sm\"></i> Against your usual month <small>the mark on each bar is your usual month · click a category for its page</small></h2><div class=\"legend\"><span><i class=\"sw s-spending\"></i>This month</span><span><i class=\"sw usual\"></i>Usual month (median of up to 6 before)</span></div><table class=\"bars cats mcats\"><tr data-tip=\"Housing: €1,350 this month, usually €1,350\"><th scope=\"row\"><a href=\"/category/Housing?month=2025-12\"><i data-i=\"14\" class=\"ico g-home \"></i><span>Housing</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-home\" height=\"10\" rx=\"2\" width=\"100.0\"/><rect class=\"usual\" x=\"99.6\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€1,350</td><td class=\"chg\"><span class=\"delta flat\">usually €1,350</span></td></tr><tr data-tip=\"Groceries: €385 this month, usually €317\"><th scope=\"row\"><a href=\"/category/Groceries?month=2025-12\"><i data-i=\"4\" class=\"ico g-food \"></i><span>Groceries</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-food\" height=\"10\" rx=\"2\" width=\"28.5\"/><rect class=\"usual\" x=\"23.1\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€385</td><td class=\"chg\"><span class=\"delta flat\">usually €317</span></td></tr><tr data-tip=\"Dining out: €227 this month, usually €251\"><th scope=\"row\"><a href=\"/category/Dining%20out?month=2025-12\"><i data-i=\"6\" class=\"ico g-food \"></i><span>Dining out</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-food\" height=\"10\" rx=\"2\" width=\"16.8\"/><rect class=\"usual\" x=\"18.2\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€227</td><td class=\"chg\"><span class=\"delta flat\">usually €251</span></td></tr><tr data-tip=\"Family transfers: €200 this month, usually €200\"><th scope=\"row\"><a href=\"/category/Family%20transfers?month=2025-12\"><i data-i=\"13\" class=\"ico g-people \"></i><span>Family transfers</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-people\" height=\"10\" rx=\"2\" width=\"14.8\"/><rect class=\"usual\" x=\"14.4\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€200</td><td class=\"chg\"><span class=\"delta flat\">usually €200</span></td></tr><tr data-tip=\"Insurance: €142 this month, usually €142\"><th scope=\"row\"><a href=\"/category/Insurance?month=2025-12\"><i data-i=\"15\" class=\"ico g-home \"></i><span>Insurance</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-home\" height=\"10\" rx=\"2\" width=\"10.5\"/><rect class=\"usual\" x=\"10.1\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€142</td><td class=\"chg\"><span class=\"delta flat\">usually €142</span></td></tr><tr data-tip=\"Utilities: €125 this month, usually €125\"><th scope=\"row\"><a href=\"/category/Utilities?month=2025-12\"><i data-i=\"11\" class=\"ico g-home \"></i><span>Utilities</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-home\" height=\"10\" rx=\"2\" width=\"9.3\"/><rect class=\"usual\" x=\"8.9\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€125</td><td class=\"chg\"><span class=\"delta flat\">usually €125</span></td></tr><tr data-tip=\"Food delivery: €109 this month, usually €186\"><th scope=\"row\"><a href=\"/category/Food%20delivery?month=2025-12\"><i data-i=\"10\" class=\"ico g-food \"></i><span>Food delivery</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-food\" height=\"10\" rx=\"2\" width=\"8.1\"/><rect class=\"usual\" x=\"13.4\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€109</td><td class=\"chg\"><span class=\"delta flat\">usually €186</span></td></tr><tr data-tip=\"Transport: €60 this month, usually €45\"><th scope=\"row\"><a href=\"/category/Transport?month=2025-12\"><i data-i=\"8\" class=\"ico g-moving \"></i><span>Transport</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-moving\" height=\"10\" rx=\"2\" width=\"4.4\"/><rect class=\"usual\" x=\"3.0\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€60</td><td class=\"chg\"><span class=\"delta flat\">usually €45</span></td></tr><tr data-tip=\"Health &amp; personal care: €60 this month, usually €46\"><th scope=\"row\"><a href=\"/category/Health%20%26%20personal%20care?month=2025-12\"><i data-i=\"5\" class=\"ico g-life \"></i><span>Health &amp; personal care</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-life\" height=\"10\" rx=\"2\" width=\"4.4\"/><rect class=\"usual\" x=\"3.0\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€60</td><td class=\"chg\"><span class=\"delta flat\">usually €46</span></td></tr><tr data-tip=\"Subscriptions: €34 this month, usually €34\"><th scope=\"row\"><a href=\"/category/Subscriptions?month=2025-12\"><i data-i=\"9\" class=\"ico g-life \"></i><span>Subscriptions</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-life\" height=\"10\" rx=\"2\" width=\"2.5\"/><rect class=\"usual\" x=\"2.1\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€34</td><td class=\"chg\"><span class=\"delta flat\">usually €34</span></td></tr><tr data-tip=\"Shopping: €17 this month, usually €78\"><th scope=\"row\"><a href=\"/category/Shopping?month=2025-12\"><i data-i=\"12\" class=\"ico g-life \"></i><span>Shopping</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-life\" height=\"10\" rx=\"2\" width=\"1.3\"/><rect class=\"usual\" x=\"5.4\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€17</td><td class=\"chg\"><span class=\"delta flat\">usually €78</span></td></tr><tr data-tip=\"Bank &amp; card fees: €6 this month, usually €6\"><th scope=\"row\"><a href=\"/category/Bank%20%26%20card%20fees?month=2025-12\"><i data-i=\"7\" class=\"ico g-admin \"></i><span>Bank &amp; card fees</span></a></th><td class=\"bar\"><svg viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><rect class=\"g-admin\" height=\"10\" rx=\"2\" width=\"0.5\"/><rect class=\"usual\" x=\"0.1\" y=\"-3\" width=\"0.8\" height=\"16\"/></svg></td><td class=\"num\">€6</td><td class=\"chg\"><span class=\"delta flat\">usually €6</span></td></tr></table></section><div class=\"grid2\"><section class=\"card\"><h2><i data-i=\"18\" class=\"ico s-spending sm\"></i> Top merchants <small>December 2025</small></h2><ul class=\"plist\"><li><i data-i=\"14\" class=\"ico g-home \"></i><span class=\"grow\"><span class=\"nm\">Rent</span><span class=\"small muted\">Housing · 1 payment</span></span><span class=\"num\">€1,350</span></li><li><i data-i=\"13\" class=\"ico g-people \"></i><span class=\"grow\"><span class=\"nm\">Partner</span><span class=\"small muted\">Family transfers · 1 payment</span></span><span class=\"num\">€200</span></li><li><i data-i=\"4\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">Groceries · 3 payments</span></span><span class=\"num\">€199</span></li><li><i data-i=\"15\" class=\"ico g-home \"></i><span class=\"grow\"><span class=\"nm\">Health / other insurance</span><span class=\"small muted\">Insurance · 1 payment</span></span><span class=\"num\">€142</span></li><li><i data-i=\"6\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Sushi Bar Kita</span><span class=\"small muted\">Dining out · 2 payments</span></span><span class=\"num\">€141</span></li><li><i data-i=\"4\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn XL</span><span class=\"small muted\">Groceries · 2 payments</span></span><span class=\"num\">€110</span></li></ul></section><section class=\"card\"><h2><i data-i=\"17\" class=\"ico s-spending sm\"></i> Biggest payments <small>without fixed costs</small></h2><ul class=\"plist\"><li><i data-i=\"4\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn XL</span><span class=\"small muted\">2025-12-16 · Groceries</span></span><span class=\"num\">€81.61</span></li><li><i data-i=\"4\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">2025-12-28 · Groceries</span></span><span class=\"num\">€75.76</span></li><li><i data-i=\"4\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Albert Heijn 1342 Amsterdam</span><span class=\"small muted\">2025-12-21 · Groceries</span></span><span class=\"num\">€73.51</span></li><li><i data-i=\"6\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Sushi Bar Kita</span><span class=\"small muted\">2025-12-26 · Dining out</span></span><span class=\"num\">€72.68</span></li><li><i data-i=\"6\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Sushi Bar Kita</span><span class=\"small muted\">2025-12-11 · Dining out</span></span><span class=\"num\">€68.18</span></li><li><i data-i=\"6\" class=\"ico g-food \"></i><span class=\"grow\"><span class=\"nm\">Burger King Centrum</span><span class=\"small muted\">2025-12-17 · Dining out</span></span><span class=\"num\">€66.77</span></li></ul></section></div>\n\n\n\n\n"};
+const NOTE = {
+  month: "Click a slice of the donut, or a category beside it: the list below shows only its payments and the Trend card shows that category 3 months either side. Click it again (or show all) for everything. Click a dot in the trend to open that month. only Dec 2025 is in this mockup.",
+  lifetime: "Lifetime tab: the old dashboard (unchanged sections such as the calendar, trends, merchants and trips are left out of this mockup). Every chart has an instant tooltip; click a cash-flow column or a By month row to open that month; click Income / Spending in the legend to hide a series.",
+};
+const toastEl = document.getElementById("toast");
+function toast(t) { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.hidden = true, 3500); }
+const ICONS = {"0": "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 20h15", "1": "M12 14.5v-11M7.5 8L12 3.5 16.5 8M4.5 20h15", "2": "M3 17l6-6 4 4 8-8M15 7h6v6", "3": "M12 3v9l7.5 4.5M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18z", "4": "M3 4h2.5l2 11h10.5l2-7.5H6.4M9 19.5h.01M17 19.5h.01", "5": "M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z", "6": "M7 3v8M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 4-3.5 7.5H17", "7": "M3 6h18v12H3zM3 10h18M7 15h3", "8": "M4.5 16.5h15V12l-2.2-5H6.7L4.5 12zM4.5 12h15M7.5 19.5v-3M16.5 19.5v-3", "9": "M17 3l3 3-3 3M4 12v-1.5A4.5 4.5 0 0 1 8.5 6H20M7 21l-3-3 3-3M20 12v1.5a4.5 4.5 0 0 1-4.5 4.5H4", "10": "M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8", "11": "M13 3L5 14h6l-1 7 8-11h-6z", "12": "M3 12V3.5h8.5L21 13l-8 8zM7.5 8h.01", "13": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18.5 14.8c1.7.8 2.8 2.4 3.2 5.2", "14": "M4 11l8-6 8 6v9H4zM10 20v-5h4v5", "15": "M12 3l7 3v5c0 4.8-3 8-7 10-4-2-7-5.2-7-10V6z", "16": "M3 12h4l2.5-6 4.5 12 2.5-6H21", "17": "M5 21V4M5 4h11l-2 4 2 4H5", "18": "M4 9.5V20h16V9.5M3 4h18l-1 5.5H4zM9.5 20v-5h5v5"};
+function show(key) {
+  const main = document.getElementById("main");
+  main.innerHTML = PAGES[key];
+  for (const i of main.querySelectorAll("i[data-i]")) {
+    const s = document.createElement("span"); s.className = i.className; s.setAttribute("aria-hidden", "true");
+    s.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="' + ICONS[i.dataset.i] + '"/></svg>';
+    i.replaceWith(s);
+  }
+  document.getElementById("mocknote").textContent = NOTE[key.split("|")[0]];
+  document.querySelector(".body").scrollTop = 0;
+}
+window.mockGo = (href) => {
+  const u = new URL(href, "http://x");
+  if (u.pathname !== "/") return toast("Opens " + decodeURIComponent(u.pathname) + (u.search ? " for that month" : "") + " (not part of this mockup).");
+  const p = u.searchParams;
+  if (p.get("tab") === "lifetime") return toast("The Lifetime tab is unchanged in this PR.");
+  if ((p.get("view") || "everything") !== "everything") return toast("The Habits view works the same way; this mockup shows Everything only.");
+  const key = p.get("tab") === "lifetime" ? "lifetime" : "month|" + (p.get("month") || "2025-12");
+  if (!PAGES[key]) { document.querySelectorAll("select[data-autosubmit]").forEach((x) => { x.value = x.querySelector("[selected]")?.value || x.value; }); return toast("Other months open the same way; only only Dec 2025 is in this mockup."); }
+  show(key);
+};
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[href]");
+  if (!a) return;
+  e.preventDefault();
+  const h = a.getAttribute("href");
+  if (h.startsWith("/")) mockGo(h); else toast("Not part of this mockup.");
+}, true);
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  mockGo("/?" + new URLSearchParams(f).toString());
+}, true);
+show("month|2025-12");
+}
+</script>
+<script>
+// Interactive charts: an instant tooltip for anything with data-tip (mouse and keyboard), data-href marks that open a
+// page, legend buttons that switch a series off and on, the month picker, and the per-day filter of the month view.
+// All text goes in with textContent; no inline script or style attribute is needed (the CSP allows neither).
+(() => {
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; tip.setAttribute("role", "tooltip");
+  document.body.append(tip);
+
+  function place(x, y) {
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(Math.max(8, x + 14), innerWidth - w - 8) + "px";
+    tip.style.top = (y - h - 12 < 8 ? y + 18 : y - h - 12) + "px";
+  }
+  function show(el, x, y) { tip.textContent = el.dataset.tip; tip.hidden = false; place(x, y); }
+  const hide = () => { tip.hidden = true; };
+
+  document.addEventListener("pointerover", (e) => { const t = e.target.closest("[data-tip]"); if (t) show(t, e.clientX, e.clientY); });
+  document.addEventListener("pointermove", (e) => { if (!tip.hidden) place(e.clientX, e.clientY); });
+  document.addEventListener("pointerout", (e) => { const t = e.target.closest("[data-tip]"); if (t && !t.contains(e.relatedTarget)) hide(); });
+  document.addEventListener("focusin", (e) => {
+    const t = e.target.closest("[data-tip]");
+    if (!t) return;
+    const r = t.getBoundingClientRect();
+    show(t, r.left + r.width / 2, r.top);
+  });
+  document.addEventListener("focusout", hide);
+  addEventListener("scroll", hide, true);
+
+  // the month view: a click on a category (donut slice or legend) lists only its payments and shows its trend;
+  // again (or "show all") shows everything
+  function pick(el) {
+    const key = el && el.getAttribute("aria-pressed") !== "true" ? el.dataset.slice : null;
+    document.querySelectorAll(".slice, .dkey").forEach((x) => x.setAttribute("aria-pressed", String(key !== null && x.dataset.slice === key)));
+    const donut = document.querySelector(".donut");
+    if (donut) donut.classList.toggle("picked", key !== null);
+    document.querySelectorAll("[data-win]").forEach((w) => { w.hidden = w.dataset.win !== (key || "all"); });
+    const list = document.getElementById("catlist"), head = document.getElementById("listhead"), all = document.getElementById("listall");
+    const total = document.getElementById("dtotal"), sub = document.getElementById("dsub");
+    const key_el = key && document.querySelector(`.dkey[data-slice="${key}"]`);
+    if (total) total.textContent = key_el ? key_el.dataset.value : total.dataset.all;
+    if (sub) sub.textContent = key_el ? key_el.dataset.title : sub.dataset.all;
+    if (!list) return;
+    let n = 0;
+    for (const li of list.children) { const show = !key || li.dataset.slice === key; li.hidden = !show; n += show ? 1 : 0; }
+    head.textContent = key_el ? `${key_el.dataset.title}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
+    all.hidden = !key;
+  }
+
+  const MARK = "[data-href], .slice[data-slice], .dkey[data-slice]";   // payment rows carry data-slice too, but never select
+  function activate(el, e) {
+    if (e.target.closest("a")) return;            // a real link inside the row does its own thing
+    if (el.matches("[data-slice]")) return pick(el);
+    mockGo(el.dataset.href);
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#listall")) return pick(null);
+    const el = e.target.closest(MARK);
+    if (el) activate(el, e);
+    const s = e.target.closest("button[data-series]");
+    if (s) {
+      const on = s.getAttribute("aria-pressed") !== "false";
+      s.setAttribute("aria-pressed", String(!on));
+      s.closest(".card").classList.toggle("hide-" + s.dataset.series, on);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(MARK)) { e.preventDefault(); activate(e.target, e); }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest("input, select, textarea, [data-slice], dialog")) {
+      const a = document.querySelector(`.monthbar a[data-key="${e.key}"]`);       // ← → step through the months
+      if (a) mockGo(a.getAttribute("href"));
+    }
+  });
+  document.addEventListener("change", (e) => { if (e.target.matches("select[data-autosubmit]")) e.target.form.requestSubmit(); });
+})();
+
+</script>
+</body></html>

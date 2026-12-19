@@ -1,6 +1,7 @@
 """Dashboard widgets: the geometry and numbers behind the charts. Synthetic data only."""
 from datetime import date
 from decimal import Decimal as D
+from types import SimpleNamespace
 
 from hishob.analysis import HABITS, analyse
 from hishob.classify import Label
@@ -135,20 +136,44 @@ def test_month_widgets_pick_a_month_and_compare_it_with_the_one_before_and_the_u
     assert all(c.value == a.category_by_month[c.category][a.months[5].month] for c in cats)
 
 
-def test_daily_bars_and_payments_cover_one_month():
+def test_month_payments_list_every_spending_part_and_refunds():
     days = [(date(2026, 3, d), f"-{d}") for d in (2, 7, 7, 21)] + [(date(2026, 4, 1), "-50")]
     rows = _rows(days)
-    for r in rows:
-        r.tx.kind = "spending"
-    day = w.daily(rows, "2026-03", eur, habits=False)
-    assert len(day.bars) == 31 and day.bars[6].value == D(14) and day.bars[0].h == 0
-    assert day.bars[20].h == max(b.h for b in day.bars) and "Sat 21 Mar" in day.busiest and day.bars[6].weekend and not day.bars[1].weekend
     pays = w.month_payments(rows, "2026-03", habits=False)
-    assert [p.day for p in pays] == [21, 7, 7, 2] and sum(p.amount for p in pays) == D(37)
+    assert [p.day for p in pays] == [21, 7, 7, 2] and sum(p.amount for p in pays) == D(37) and pays[0].category == "Groceries"
     refund = _rows([(date(2026, 3, 9), "5")])[0]
-    refund.tx.kind = "spending"
     assert [(p.day, p.amount) for p in w.month_payments(rows + [refund], "2026-03", habits=False) if p.day == 9] == [(9, D(-5))]
-    assert w.daily(rows, "2026-05", eur, habits=False) is None
+
+
+def test_the_donut_has_a_slice_per_big_category_and_one_for_the_rest(demo):
+    a = demo.analysis
+    month = a.months[5].month
+    slices = w.donut(a, month)
+    cats = {c: v[month] for c, v in a.category_by_month.items() if v.get(month, 0) > 0}
+    assert sum(s.value for s in slices) == sum(cats.values()) and abs(sum(s.share for s in slices) - 1) < 1e-9
+    assert [s.slot for s in slices[:6]] == w.SLOTS[:len(slices[:6])] and all(s.path.startswith("M") for s in slices)
+    if len(cats) > 7:
+        assert slices[-1].key == "other" and len(slices[-1].categories) == len(cats) - 6 and slices[-1].slot == "gray"
+    assert [s.value for s in slices[:6]] == sorted((s.value for s in slices[:6]), reverse=True)
+    one = w.donut(SimpleNamespace(category_by_month={"Rent": {"2026-01": D(900)}}), "2026-01")
+    assert len(one) == 1 and one[0].path.count("M") == 2                         # a single category is a full ring
+
+
+def test_trend_windows_span_three_months_either_side_and_name_the_usual(demo):
+    a = demo.analysis
+    i = 5
+    month = a.months[i].month
+    slices = w.donut(a, month)
+    wins = w.windows(a, month, slices, eur)
+    assert [x.key for x in wins] == ["all"] + [s.key for s in slices]
+    assert [p.month for p in wins[0].points] == [m.month for m in a.months[i - 3: i + 4]]
+    assert [p.current for p in wins[0].points] == [False, False, False, True, False, False, False]
+    assert [p.value for p in wins[0].points] == [m.spending for m in a.months[i - 3: i + 4]]
+    top = wins[1]
+    cat = slices[0].categories[0]
+    assert [p.value for p in top.points] == [a.category_by_month[cat].get(m.month, 0) for m in a.months[i - 3: i + 4]]
+    latest = w.windows(a, a.months[-1].month, w.donut(a, a.months[-1].month), eur)[0]
+    assert len(latest.points) == 4 and latest.points[-1].current                 # no months after the latest one
 
 
 def test_pace_can_show_an_earlier_month():

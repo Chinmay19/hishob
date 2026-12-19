@@ -62,9 +62,38 @@
     $("pairs").replaceChildren(...pairs.map(pairRow));
   }
 
+  const CHECK = {
+    differ: ["warn", "A bank line names an account number that is not in your .env. If that account is yours, add its number to .env: that settles this pair and every later one."],
+    none: ["", "The bank lines carry no account numbers. Check the dates, names and descriptions."],
+  };
+
+  function legRow(dir, leg) {                       // one side of the pair: your account, then what the bank wrote for the other side
+    const row = el("div", "leg");
+    row.append(el("span", "dir", dir === "out" ? "Out" : "In"));
+    const who = el("span", "who");
+    who.append(el("strong", "", leg.account));
+    if (leg.own) who.append(el("span", "mono muted", ` ${leg.own}`));
+    const line = el("span", "line muted small");
+    const bits = [leg.date, leg.numbered ? `${dir === "out" ? "to" : "from"} an account not in .env` : "no account number on the line"];
+    if (leg.name) bits.push(leg.name);
+    line.textContent = bits.join(" · ");
+    if (leg.desc) line.append(el("span", "desc", leg.desc));
+    row.append(who, line);
+    return row;
+  }
+
   function pairRow(p) {
     const li = el("li", "item pair");
-    li.append(el("span", "", `${p.date} · ${p.amount} from ${p.from_account} to ${p.to_account}`));
+    const body = el("div", "pairbody");
+    const head = el("div", "itemhead");
+    head.append(el("strong", "", `${p.amount} from ${p.from_account} to ${p.to_account}`), el("span", "muted small", p.date));
+    body.append(head);
+    if (p.out && p.in) {
+      body.append(legRow("out", p.out), legRow("in", p.in));
+      const [cls, text] = CHECK[p.check] || CHECK.none;
+      body.append(el("p", `check small ${cls}`, text));
+    }
+    li.append(body);
     const acts = el("div", "acts");
     const ok = el("button", "btn small-btn", "Confirm transfer"); ok.type = "button";
     ok.addEventListener("click", () => transfer(p.txn_ids));

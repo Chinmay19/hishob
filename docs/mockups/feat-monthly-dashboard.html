@@ -284,7 +284,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 /* interactive charts (charts.js): an instant tooltip on anything with data-tip, focus rings on clickable marks */
 .tip { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 6px 10px; border-radius: 9px; background: var(--fg); color: var(--bg2);
        font: 500 12px/16px var(--sans); box-shadow: 0 6px 18px oklch(0% 0 0 / 40%); }
-[data-href], [data-day] { cursor: pointer; }
+[data-href], .dbar { cursor: pointer; }
 .chart g:focus-visible, .chart rect:focus-visible { outline: none; } .chart g:focus-visible .hit { fill: var(--fill-strong); }
 .chart .col:hover path, .chart .col:focus-visible path { filter: brightness(1.15); }
 .cal rect[data-href]:hover { stroke: var(--fg); stroke-width: 1.5; }
@@ -481,14 +481,15 @@ show("month|2025-12");
     head.textContent = on ? `${bar.dataset.tip.split(":")[0]}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
     all.hidden = !on;
   }
+  const MARK = "[data-href], .dbar[data-day]";        // the payment rows carry data-day too, but only the bars filter
   function activate(el, e) {
-    if (el.matches("[data-day]")) return pickDay(el);
     if (e.target.closest("a")) return;            // a real link inside the row does its own thing
+    if (el.matches(".dbar")) return pickDay(el);
     mockGo(el.dataset.href);
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("#dayall")) return pickDay(null);
-    const el = e.target.closest("[data-href], [data-day]");
+    const el = e.target.closest(MARK);
     if (el) activate(el, e);
     const s = e.target.closest("button[data-series]");
     if (s) {
@@ -498,8 +499,8 @@ show("month|2025-12");
     }
   });
   document.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-href], [data-day]")) { e.preventDefault(); activate(e.target, e); }
-    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea, [data-day], dialog")) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(MARK)) { e.preventDefault(); activate(e.target, e); }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea, .dbar, dialog")) {
       const a = document.querySelector(`.monthbar a[data-key="${e.key}"]`);       // ← → step through the months
       if (a) mockGo(a.getAttribute("href"));
     }

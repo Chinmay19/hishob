@@ -223,10 +223,11 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         suggestions = [(by_id[x.txn_id], x.reason) for x in
                        once.suggest(rows, recurring, s.one_off_min if s else once.MIN_AMOUNT, s.one_off_factor if s else once.FACTOR)][:10]
         habits = view == HABITS
+        nav = viz.month_nav(a, month) if tab == "month" else None
+        tab = "month" if nav is not None else "lifetime"            # no month to show: the lifetime view
         common = dict(analysis=a, unlabelled=unlabelled, view=view, tab=tab, events=sorted(set(names.values()), key=str.casefold),
                       track={i: (ev_of.get(i, ""), notes[i].note if i in notes else "") for i in set(notes) | set(ev_of)}, categories=cats)
-        if tab == "month":
-            nav = viz.month_nav(a, month)
+        if nav is not None:
             in_month = [r.tx for r in rows if r.tx.month == nav.month]
             ma = analyse(in_month, view=view) if any(not (habits and t.one_off) for t in in_month) else None
             return page(request, "dashboard.html", **common, nav=nav, mkpis=viz.month_kpis(a, nav.month, eur),

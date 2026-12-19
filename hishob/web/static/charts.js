@@ -39,14 +39,15 @@
     head.textContent = on ? `${bar.dataset.tip.split(":")[0]}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
     all.hidden = !on;
   }
+  const MARK = "[data-href], .dbar[data-day]";        // the payment rows carry data-day too, but only the bars filter
   function activate(el, e) {
-    if (el.matches("[data-day]")) return pickDay(el);
     if (e.target.closest("a")) return;            // a real link inside the row does its own thing
+    if (el.matches(".dbar")) return pickDay(el);
     location.href = el.dataset.href;
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("#dayall")) return pickDay(null);
-    const el = e.target.closest("[data-href], [data-day]");
+    const el = e.target.closest(MARK);
     if (el) activate(el, e);
     const s = e.target.closest("button[data-series]");
     if (s) {
@@ -56,8 +57,8 @@
     }
   });
   document.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-href], [data-day]")) { e.preventDefault(); activate(e.target, e); }
-    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea, [data-day], dialog")) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(MARK)) { e.preventDefault(); activate(e.target, e); }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea, .dbar, dialog")) {
       const a = document.querySelector(`.monthbar a[data-key="${e.key}"]`);       // ← → step through the months
       if (a) location.href = a.href;
     }

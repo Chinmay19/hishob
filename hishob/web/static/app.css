@@ -280,7 +280,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 /* interactive charts (charts.js): an instant tooltip on anything with data-tip, focus rings on clickable marks */
 .tip { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 6px 10px; border-radius: 9px; background: var(--fg); color: var(--bg2);
        font: 500 12px/16px var(--sans); box-shadow: 0 6px 18px oklch(0% 0 0 / 40%); }
-[data-href], [data-day] { cursor: pointer; }
+[data-href], .dbar { cursor: pointer; }
 .chart g:focus-visible, .chart rect:focus-visible { outline: none; } .chart g:focus-visible .hit { fill: var(--fill-strong); }
 .chart .col:hover path, .chart .col:focus-visible path { filter: brightness(1.15); }
 .cal rect[data-href]:hover { stroke: var(--fg); stroke-width: 1.5; }

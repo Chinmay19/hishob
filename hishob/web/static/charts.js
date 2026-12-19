@@ -27,9 +27,9 @@
   addEventListener("scroll", hide, true);
 
   // the month view: a click on a day lists only that day's payments; again (or "show all") lists them all
-  const list = document.getElementById("daylist"), head = document.getElementById("dayhead"), all = document.getElementById("dayall");
-  const chart = document.querySelector(".chart.daily");
   function pickDay(bar) {
+    const list = document.getElementById("daylist"), head = document.getElementById("dayhead"), all = document.getElementById("dayall");
+    const chart = document.querySelector(".chart.daily");
     const on = bar && bar.getAttribute("aria-pressed") !== "true";
     document.querySelectorAll(".dbar").forEach((b) => b.setAttribute("aria-pressed", String(on && b === bar)));
     if (chart) chart.classList.toggle("picked", !!on);
@@ -39,14 +39,13 @@
     head.textContent = on ? `${bar.dataset.tip.split(":")[0]}: ${n} payment${n === 1 ? "" : "s"}` : head.dataset.all;
     all.hidden = !on;
   }
-  if (all) all.addEventListener("click", () => pickDay(null));
-
   function activate(el, e) {
     if (el.matches("[data-day]")) return pickDay(el);
     if (e.target.closest("a")) return;            // a real link inside the row does its own thing
     location.href = el.dataset.href;
   }
   document.addEventListener("click", (e) => {
+    if (e.target.closest("#dayall")) return pickDay(null);
     const el = e.target.closest("[data-href], [data-day]");
     if (el) activate(el, e);
     const s = e.target.closest("button[data-series]");
@@ -63,5 +62,5 @@
       if (a) location.href = a.href;
     }
   });
-  document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
+  document.addEventListener("change", (e) => { if (e.target.matches("select[data-autosubmit]")) e.target.form.requestSubmit(); });
 })();

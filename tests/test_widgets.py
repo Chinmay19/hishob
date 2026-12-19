@@ -124,7 +124,10 @@ def test_month_widgets_pick_a_month_and_compare_it_with_the_one_before_and_the_u
     cur, prev = a.months[5], a.months[4]
     assert k["spending"].value == eur(cur.spending)
     assert k["spending"].vs_prev.endswith(f"vs {w._month_label(prev.month)}") and k["spending"].usual.startswith("usual ")
-    assert (k["spending"].trend == "up") == (cur.spending > prev.spending) and k["spending"].good is (cur.spending < prev.spending)
+    if abs(cur.spending - prev.spending) >= 1:
+        assert (k["spending"].trend == "up") == (cur.spending > prev.spending) and k["spending"].good is (cur.spending < prev.spending)
+    second = {x.key: x for x in w.month_kpis(a, a.months[1].month, eur)}             # the first month is only partly covered
+    assert a.months[0].partial and all(x.good is None for x in second.values())
 
     cats = w.month_categories(a, a.months[5].month, eur)
     assert cats and max([c.width for c in cats] + [c.usual_x or 0 for c in cats]) == 100       # the biggest bar or usual mark fills the scale

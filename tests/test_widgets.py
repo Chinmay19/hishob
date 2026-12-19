@@ -153,3 +153,13 @@ def test_pace_can_show_an_earlier_month():
     a = analyse([r.tx for r in rows])
     p = w.pace(rows, a, habits=False, month="2026-03")
     assert p.month == "2026-03" and p.today == 31 and p.spent == D(140) and p.typical_total == D(100)
+
+
+def test_a_running_month_is_compared_with_all_of_the_month_before_and_stays_neutral(demo):
+    a = demo.analysis
+    assert a.months[-1].partial
+    k = {x.key: x for x in w.month_kpis(a, a.months[-1].month, eur)}
+    moved = [x for x in k.values() if x.trend]
+    assert moved and all(x.good is None and " vs all of " in x.vs_prev for x in moved)
+    full = {x.key: x for x in w.month_kpis(a, a.months[-2].month, eur)}
+    assert all(" vs all of " not in x.vs_prev for x in full.values())

@@ -383,6 +383,12 @@ def test_the_dashboard_opens_on_the_latest_month_and_steps_through_months(web):
     assert f'<option value="{last.month}" selected>' in dash and f'month={before.month}"' in dash       # a link to the month before
     assert f"€{last.spending:,.0f}" in dash                                                             # that month's spending, not the total
     assert 'class="chart daily"' in dash and 'data-day="1"' in dash and 'id="daylist"' in dash
+    import re
+    bars = set(re.findall(r'<g class="dbar[^"]*" data-day="(\d+)"', dash))
+    rows = set(re.findall(r'<li data-day="(\d+)"', dash))
+    assert rows and rows <= bars                                   # every listed payment has a bar to filter it by
+    js = web.client.get("/static/charts.js").text
+    assert '.dbar[data-day]";' in js                               # only the bars filter, never a payment row itself
     assert f'/category/Groceries?month={last.month}' in dash                                            # categories open that month's payments
 
     mid = web.client.get(f"/?month={before.month}&view=habits").text

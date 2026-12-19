@@ -58,7 +58,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches(MARK)) { e.preventDefault(); activate(e.target, e); }
-    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, textarea, .dbar, dialog")) {
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !(e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest("input, select, textarea, .dbar, dialog")) {
       const a = document.querySelector(`.monthbar a[data-key="${e.key}"]`);       // ← → step through the months
       if (a) location.href = a.href;
     }

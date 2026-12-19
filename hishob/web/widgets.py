@@ -528,9 +528,13 @@ class MonthKpi:
 
 
 def month_kpis(a, month: str, eur) -> list[MonthKpi]:
+    """A running month (the latest, partial) is compared with the whole month before: the text says "vs all of Oct" and
+    the delta stays neutral, because a month that is not over yet would always look better (the pace card compares by day)."""
     keys = [m.month for m in a.months]
     i = keys.index(month)
     cur, prev = a.months[i], (a.months[i - 1] if i > 0 else None)
+    running = i == len(keys) - 1 and cur.partial
+    vs = "vs all of" if running else "vs"
     before = [m for m in a.months[:i] if not m.partial][-6:]
 
     def rate(m):
@@ -541,8 +545,8 @@ def month_kpis(a, month: str, eur) -> list[MonthKpi]:
         if prev is not None:
             d = get(cur) - get(prev)
             if abs(d) >= 1:
-                k.trend, k.good = ("up" if d > 0 else "down"), (d > 0) == up_is_good
-                k.vs_prev = f"{'+' if d > 0 else '−'}{eur(abs(d))} vs {_month_label(prev.month)}"
+                k.trend, k.good = ("up" if d > 0 else "down"), None if running else (d > 0) == up_is_good
+                k.vs_prev = f"{'+' if d > 0 else '−'}{eur(abs(d))} {vs} {_month_label(prev.month)}"
             else:
                 k.vs_prev = f"same as {_month_label(prev.month)}"
         if before:
@@ -556,8 +560,8 @@ def month_kpis(a, month: str, eur) -> list[MonthKpi]:
     k = MonthKpi("savings", "Savings rate", f"{r * 100:.0f}%" if r is not None else "n/a", ICONS["pie"])
     if r is not None and rate(prev) is not None:
         d = (r - rate(prev)) * 100
-        k.trend, k.good = ("up" if d > 0 else "down") if abs(d) >= 0.5 else "", d > 0 if abs(d) >= 0.5 else None
-        k.vs_prev = f"{d:+.0f} pts vs {_month_label(prev.month)}" if abs(d) >= 0.5 else f"same as {_month_label(prev.month)}"
+        k.trend, k.good = ("up" if d > 0 else "down") if abs(d) >= 0.5 else "", d > 0 if abs(d) >= 0.5 and not running else None
+        k.vs_prev = f"{d:+.0f} pts {vs} {_month_label(prev.month)}" if abs(d) >= 0.5 else f"same as {_month_label(prev.month)}"
     rates = [x for x in (rate(m) for m in before) if x is not None]
     if rates:
         k.usual = f"usual {median(rates) * 100:.0f}%"

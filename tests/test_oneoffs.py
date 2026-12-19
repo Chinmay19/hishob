@@ -153,7 +153,7 @@ def test_web_marking_changes_the_habits_view_and_the_event_page_lists_the_rows(w
     ids = biggest_spending(rows_of(db, demo))
     r = client.post("/track", json={"txn_ids": ids, "one_off": True, "note": "", "event": "Big purchases"}, headers={"X-CSRF-Token": token})
     assert r.status_code == 200 and "as one-off in Big purchases" in r.json()["lines"][0]
-    every, habits = client.get("/").text, client.get("/?view=habits").text
+    every, habits = client.get("/?tab=lifetime").text, client.get("/?tab=lifetime&view=habits").text
     assert "One-offs" in every and "left out of the numbers above" in habits and "included above" in every
     events = client.get("/events").text
     assert "Big purchases" in events

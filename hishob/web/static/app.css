@@ -278,7 +278,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 /* interactive charts (charts.js): an instant tooltip on anything with data-tip, focus rings on clickable marks */
 .tip { position: fixed; z-index: 30; pointer-events: none; max-width: 300px; padding: 6px 10px; border-radius: 9px; background: var(--fg); color: var(--bg2);
        font: 500 12px/16px var(--sans); box-shadow: 0 6px 18px oklch(0% 0 0 / 40%); }
-[data-href], .dbar { cursor: pointer; }
+[data-href], [data-slice] { cursor: pointer; } .daylist li[data-slice] { cursor: default; }
 .chart g:focus-visible, .chart rect:focus-visible { outline: none; } .chart g:focus-visible .hit { fill: var(--fill-strong); }
 .chart .col:hover path, .chart .col:focus-visible path { filter: brightness(1.15); }
 .cal rect[data-href]:hover { stroke: var(--fg); stroke-width: 1.5; }
@@ -293,10 +293,28 @@ tr.go:hover > * { background: color-mix(in oklab, var(--row) 80%, white); }
 .monthbar .monthtitle { margin: 0 0 0 8px; font-size: 18px; line-height: 26px; }
 .monthbar [aria-disabled] { opacity: .35; cursor: default; }
 .monthpick select { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 12.5px; background-position: calc(100% - 15px) 11px, calc(100% - 10px) 11px; }
-.chart.daily .bar { fill: var(--c-orange); } .chart.daily .we .bar { fill: color-mix(in oklab, var(--c-orange) 55%, var(--bg3)); }
-.chart.daily .hit { fill: transparent; } .chart.daily .dbar:hover .hit, .chart.daily .dbar[aria-pressed="true"] .hit { fill: var(--fill); }
-.chart.daily.picked .dbar:not([aria-pressed="true"]) .bar { opacity: .35; }
-.sw.we { background: color-mix(in oklab, var(--c-orange) 55%, var(--bg3)); } .sw.usual { width: 2px; height: 14px; border-radius: 1px; background: var(--fg); }
+/* month view: the categories as a donut; a click selects one (its payments, its trend) */
+.c-blue { --c: var(--c-blue); } .c-orange { --c: var(--c-orange); } .c-aqua { --c: var(--c-aqua); } .c-yellow { --c: var(--c-yellow); }
+.c-magenta { --c: var(--c-magenta); } .c-violet { --c: var(--c-violet); } .c-gray { --c: var(--c-gray); }
+.donutwrap { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 560px) { .donutwrap { grid-template-columns: 1fr; } .donutwrap svg { max-width: 220px; margin: 0 auto; } }
+svg.donut { width: 100%; height: auto; display: block; overflow: visible; }
+.donut .slice { fill: var(--c); stroke: var(--bg3); stroke-width: 1; cursor: pointer; transition: opacity .15s, transform .15s; transform-origin: 100px 100px; }
+.donut .slice:hover, .donut .slice:focus-visible { transform: scale(1.04); outline: none; }
+.donut.picked .slice[aria-pressed="false"] { opacity: .3; }
+.donut .slice[aria-pressed="true"] { transform: scale(1.05); }
+.donut .dtotal { fill: var(--fg); font: 600 20px var(--sans); } .donut .dsub { fill: var(--fg-subtle); font: 11px var(--sans); }
+@media (prefers-reduced-motion: reduce) { .donut .slice { transition: none; } }
+.dlegend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.dkey { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 3em; gap: 10px; align-items: center;
+        padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.dkey:hover { background: var(--fill); } .dkey:focus-visible { outline: 2px solid var(--border-focus); }
+.dkey[aria-pressed="true"] { background: var(--fill-strong); }
+.dkey .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dkey .small { text-align: right; }
+.win .winhead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; }
+#trend .pt .hit { fill: transparent; } #trend .pt .dot { fill: var(--c); stroke: var(--bg3); stroke-width: 2; }
+#trend .pt:hover .dot { r: 6; } #trend .pt.partial .dot { opacity: .5; }
+#trend .tick.on { fill: var(--fg); font-weight: 600; }
 .dayhead { display: flex; gap: 10px; align-items: baseline; margin: 14px 0 8px; }
 .daylist { max-height: 340px; overflow: auto; border-radius: 10px; }
 .daylist .nm { font-size: 13px; }

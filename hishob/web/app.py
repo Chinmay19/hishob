@@ -238,9 +238,12 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         if nav is not None:
             in_month = [r.tx for r in rows if r.tx.month == nav.month]
             ma = analyse(in_month, view=view) if any(not (habits and t.one_off) for t in in_month) else None
+            slices = viz.donut(a, nav.month)
+            slice_of = {c: sl.key for sl in slices for c in sl.categories}
             return page(request, "dashboard.html", **common, nav=nav, mkpis=viz.month_kpis(a, nav.month, eur),
-                        pace=viz.pace(rows, a, habits, nav.month), day=viz.daily(rows, nav.month, eur, habits),
-                        mcats=viz.month_categories(a, nav.month, eur), payments=viz.month_payments(rows, nav.month, habits),
+                        pace=viz.pace(rows, a, habits, nav.month), slices=slices, wins=viz.windows(a, nav.month, slices, eur),
+                        mcats=viz.month_categories(a, nav.month, eur), slice_of=slice_of,
+                        payments=viz.month_payments(rows, nav.month, habits),
                         merchants=[(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in ma.top_merchants[:6]] if ma else [],
                         largest=_biggest(in_month, {r.merchant for r in a.recurring}, habits), income_cats=ma.income_by_category if ma else [],
                         one_offs=[x for x in one_offs if x[1].month == nav.month])

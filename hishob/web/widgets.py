@@ -611,7 +611,7 @@ def daily(rows, month: str, eur, habits: bool) -> Daily | None:
         d = date(y0, m0, i + 1)
         h = max(float(max(v, ZERO)) / top_v * (bottom - top), 0)
         x = left + band * i + (band - w) / 2
-        bars.append(DayBar(i + 1, x, bottom - h, w, h, v, f"{d:%a %d %b}: {eur(v) if v > 0 else 'nothing spent'}", d.weekday() >= 5))
+        bars.append(DayBar(i + 1, x, bottom - h, w, h, v, f"{d:%a %d %b}: {eur(v) if v > 0 else (f'net refund {eur(-v)}' if v < 0 else 'nothing spent')}", d.weekday() >= 5))
         if i == 0 or (i + 1) % 5 == 0:
             labels.append((x + w / 2, str(i + 1)))
     big = max(range(days), key=lambda i: vals[i])

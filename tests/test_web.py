@@ -60,7 +60,7 @@ def test_all_demo_files_import_with_labels_and_the_dashboard_matches_the_analysi
         n = s.summary()[0]
         assert len(s.labels()) == n                                    # every uploaded row was labelled
     assert n == web.demo.truth["n_transactions"]
-    dash = web.client.get("/").text
+    dash = web.client.get("/?tab=lifetime").text
     assert f"{n:,} transactions" in dash
     assert f"€{web.demo.analysis.spending:,.0f}" in dash
     assert 'id="trends"' in dash and dash.count('class="trend g-') == 8                # category trends: top 8 tiles
@@ -234,7 +234,7 @@ def import_all(web):
 
 def test_dashboard_categories_link_to_their_transaction_table(web):
     import_all(web)
-    dash = web.client.get("/").text
+    dash = web.client.get("/?tab=lifetime").text
     assert 'href="/category/Groceries"' in dash and 'href="/category/Bank%20%26%20card%20fees"' in dash
     assert web.client.get("/category/Bank%20%26%20card%20fees").status_code == 200
 
@@ -359,7 +359,7 @@ def test_category_names_with_slashes_work(web):
     i = a_grocery(web)
     assert post_json(web, "/corrections/apply", {"scope": "this", "category": "Gifts/Cards", "txn_ids": [i]}).status_code == 200
     assert web.client.get("/category/Gifts/Cards").status_code == 200
-    assert 'href="/category/Gifts/Cards"' in web.client.get("/").text
+    assert 'href="/category/Gifts/Cards"' in web.client.get("/?tab=lifetime").text
 
 
 def test_emptying_a_category_leaves_a_page_the_script_can_refresh(web):
@@ -372,3 +372,33 @@ def test_emptying_a_category_leaves_a_page_the_script_can_refresh(web):
     assert r.status_code == 404 and "<main>" in r.text                     # corrections.js swaps this in, then shows the Undo toast
     assert post_json(web, "/corrections/undo", {"token": out["undo"]}).status_code == 200
     assert web.client.get("/category/Travel").status_code == 200
+
+
+def test_the_dashboard_opens_on_the_latest_month_and_steps_through_months(web):
+    import_all(web)
+    a = web.demo.analysis
+    last, before = a.months[-1], a.months[-2]
+    dash = web.client.get("/").text
+    assert 'aria-current="page">Month</a>' in dash and 'class="monthbar"' in dash
+    assert f'<option value="{last.month}" selected>' in dash and f'month={before.month}"' in dash       # a link to the month before
+    assert f"€{last.spending:,.0f}" in dash                                                             # that month's spending, not the total
+    assert 'class="chart daily"' in dash and 'data-day="1"' in dash and 'id="daylist"' in dash
+    assert f'/category/Groceries?month={last.month}' in dash                                            # categories open that month's payments
+
+    mid = web.client.get(f"/?month={before.month}&view=habits").text
+    assert f'<option value="{before.month}" selected>' in mid
+    assert 'href="/?tab=month&view=habits&month=' in mid                                                # the view sticks while stepping
+    assert web.client.get("/?month=1999-01").status_code == 200                                         # unknown month: the latest
+
+    life = web.client.get("/?tab=lifetime").text
+    assert 'aria-current="page">Lifetime</a>' in life and f"€{a.spending:,.0f}" in life
+    assert f'data-href="/?tab=month&view=everything&month={last.month}"' in life                        # a cash-flow column opens its month
+
+
+def test_charts_use_data_tips_and_a_script_not_inline_titles(web):
+    import_all(web)
+    for page in (web.client.get("/").text, web.client.get("/?tab=lifetime").text):
+        assert "<title>" not in page.split("</head>")[1]                  # native SVG titles would double the tooltip
+        assert "data-tip=" in page and '<script src="/static/charts.js"></script>' in page
+    js = web.client.get("/static/charts.js").text
+    assert "innerHTML" not in js and "textContent" in js

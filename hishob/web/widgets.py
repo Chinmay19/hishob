@@ -313,12 +313,15 @@ def _days_in(ym: str) -> int:
     return (nxt - timedelta(days=1)).day
 
 
-def pace(rows, a, habits: bool) -> Pace | None:
+def pace(rows, a, habits: bool, month: str | None = None) -> Pace | None:
+    """Cumulative spending in `month` (default: the latest) against the median of the six full months before it."""
     if not a.months:
         return None
+    keys = [m.month for m in a.months]
+    i = keys.index(month) if month in keys else len(keys) - 1
     daily = _daily_spend(rows, habits)
-    cur = a.months[-1]
-    prev = [m.month for m in a.months[:-1] if not m.partial][-6:]
+    cur = a.months[i]
+    prev = [m.month for m in a.months[:i] if not m.partial][-6:]
     if not prev:
         return None
     days = _days_in(cur.month)
@@ -358,6 +361,7 @@ class Cell:
     y: int
     level: int            # 0 = nothing spent, 1..5 = quantile steps
     tip: str
+    month: str = ""       # yyyy-mm: a click opens that month
 
 
 @dataclass
@@ -387,7 +391,7 @@ def calendar(rows, a, eur, habits: bool, weeks: int = 26) -> Calendar | None:
         v = daily.get(d, ZERO)
         level = 0 if v <= 0 else 1 + sum(v > c for c in cuts)
         x, y = left + w * (size + gap), top + wd * (size + gap)
-        cells.append(Cell(x, y, level, f"{d:%a %d %b}: {eur(v) if v > 0 else 'nothing spent'}"))
+        cells.append(Cell(x, y, level, f"{d:%a %d %b}: {eur(v) if v > 0 else 'nothing spent'}", d.strftime("%Y-%m")))
         if d.day <= 7 and d.strftime("%Y-%m") not in seen and wd == 0:
             seen.add(d.strftime("%Y-%m"))
             months.append((x, _MON[d.month - 1]))
@@ -477,3 +481,203 @@ def trends(a, eur, months: int = 12, n: int = 8) -> Trends | None:
         tiles.append(Trend(c, group_of(c), icon_of(c), " ".join(f"{p.x:.1f},{p.y:.1f}" for p in pts), fit, pts,
                            vals[full[-1]], Decimal(mean).quantize(Decimal("0.01")), change, direction, compact(top_v)))
     return Trends(tiles, keys, [_month_label(k) for k in keys], table, width, height, bottom)
+
+
+# ------------------------------------------------------------------ one month at a time
+@dataclass
+class MonthNav:
+    month: str                # yyyy-mm
+    label: str                # "November 2026"
+    prev: str | None
+    next: str | None
+    options: list[tuple[str, str]]      # (yyyy-mm, "Nov 2026"), newest first
+    partial: bool
+    day: int                  # the last day with data when the month is still running
+    days: int
+
+
+_MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def month_label(ym: str, full: bool = False) -> str:
+    return f"{(_MONTH_FULL if full else _MON)[int(ym[5:7]) - 1]} {ym[:4]}"
+
+
+def month_nav(a, month: str | None) -> MonthNav | None:
+    """The month to show (the requested one if there is data for it, else the latest) and its neighbours."""
+    keys = [m.month for m in a.months]
+    if not keys:
+        return None
+    i = keys.index(month) if month in keys else len(keys) - 1
+    m = a.months[i]
+    running = i == len(keys) - 1 and m.partial
+    return MonthNav(m.month, month_label(m.month, full=True), keys[i - 1] if i > 0 else None, keys[i + 1] if i + 1 < len(keys) else None,
+                    [(k, month_label(k)) for k in reversed(keys)], m.partial, a.end.day if running else _days_in(m.month), _days_in(m.month))
+
+
+@dataclass
+class MonthKpi:
+    key: str
+    label: str
+    value: str
+    icon: str
+    vs_prev: str = ""         # "+€120 vs Oct"
+    trend: str = ""           # up | down | ""
+    good: bool | None = None
+    usual: str = ""           # "usual €1,800" (median of up to six full months before)
+
+
+def month_kpis(a, month: str, eur) -> list[MonthKpi]:
+    keys = [m.month for m in a.months]
+    i = keys.index(month)
+    cur, prev = a.months[i], (a.months[i - 1] if i > 0 else None)
+    before = [m for m in a.months[:i] if not m.partial][-6:]
+
+    def rate(m):
+        return (m.income - m.spending) / m.income if m and m.income > 0 else None
+
+    def tile(key, label, icon, get, up_is_good):
+        k = MonthKpi(key, label, eur(get(cur)), ICONS[icon])
+        if prev is not None:
+            d = get(cur) - get(prev)
+            if abs(d) >= 1:
+                k.trend, k.good = ("up" if d > 0 else "down"), (d > 0) == up_is_good
+                k.vs_prev = f"{'+' if d > 0 else '−'}{eur(abs(d))} vs {_month_label(prev.month)}"
+            else:
+                k.vs_prev = f"same as {_month_label(prev.month)}"
+        if before:
+            k.usual = f"usual {eur(Decimal(median(get(m) for m in before)))}"
+        return k
+
+    out = [tile("income", "Income", "in", lambda m: m.income, True),
+           tile("spending", "Spending", "out", lambda m: m.spending, False),
+           tile("invested", "Invested", "invest", lambda m: m.invested, True)]
+    r = rate(cur)
+    k = MonthKpi("savings", "Savings rate", f"{r * 100:.0f}%" if r is not None else "n/a", ICONS["pie"])
+    if r is not None and rate(prev) is not None:
+        d = (r - rate(prev)) * 100
+        k.trend, k.good = ("up" if d > 0 else "down") if abs(d) >= 0.5 else "", d > 0 if abs(d) >= 0.5 else None
+        k.vs_prev = f"{d:+.0f} pts vs {_month_label(prev.month)}" if abs(d) >= 0.5 else f"same as {_month_label(prev.month)}"
+    rates = [x for x in (rate(m) for m in before) if x is not None]
+    if rates:
+        k.usual = f"usual {median(rates) * 100:.0f}%"
+    out.append(k)
+    return out
+
+
+@dataclass
+class DayBar:
+    day: int
+    x: float
+    y: float
+    w: float
+    h: float
+    value: Decimal
+    tip: str
+    weekend: bool
+
+
+@dataclass
+class Daily:
+    bars: list[DayBar]
+    ticks: list[tuple[float, str]]
+    labels: list[tuple[float, str]]     # (x, day number) under some bars
+    width: int
+    height: int
+    bottom: int
+    left: int
+    busiest: str
+
+
+def daily(rows, month: str, eur, habits: bool) -> Daily | None:
+    """Spending per day of one month: a column per day, weekends marked, each one hoverable and clickable."""
+    spend = _daily_spend(rows, habits)
+    days = _days_in(month)
+    y0, m0 = int(month[:4]), int(month[5:7])
+    vals = [spend.get(date(y0, m0, d), ZERO) for d in range(1, days + 1)]
+    if not any(v > 0 for v in vals):
+        return None
+    width, height, top, bottom, left = 720, 190, 10, 160, 44
+    top_v = _nice_max(max(vals))
+    band = (width - left) / days
+    w = max(band - 3, 2)
+    bars, labels = [], []
+    for i, v in enumerate(vals):
+        d = date(y0, m0, i + 1)
+        h = max(float(max(v, ZERO)) / top_v * (bottom - top), 0)
+        x = left + band * i + (band - w) / 2
+        bars.append(DayBar(i + 1, x, bottom - h, w, h, v, f"{d:%a %d %b}: {eur(v) if v > 0 else 'nothing spent'}", d.weekday() >= 5))
+        if i == 0 or (i + 1) % 5 == 0:
+            labels.append((x + w / 2, str(i + 1)))
+    big = max(range(days), key=lambda i: vals[i])
+    return Daily(bars, [(bottom - f * (bottom - top), compact(top_v * f)) for f in (0, 0.5, 1)], labels, width, height, bottom, left,
+                 f"{date(y0, m0, big + 1):%a %d %b} ({eur(vals[big])})")
+
+
+@dataclass
+class CatRow:
+    category: str
+    group: str
+    icon: str
+    value: Decimal
+    usual: Decimal | None     # median of up to six full months before (None: no history)
+    width: float              # % of the biggest bar
+    usual_x: float | None     # % position of the usual-marker
+    change: str               # "+€40 vs usual" / "new" / "as usual"
+    direction: str            # up | down | flat
+
+
+def month_categories(a, month: str, eur) -> list[CatRow]:
+    """This month's spending per category, each against its usual month (a marker on the bar)."""
+    keys = [m.month for m in a.months]
+    i = keys.index(month)
+    before = [m.month for m in a.months[:i] if not m.partial][-6:]
+    by_cat = getattr(a, "category_by_month", {}) or {}
+    rows = []
+    for c, per in by_cat.items():
+        v = per.get(month, ZERO)
+        if v <= 0:
+            continue
+        usual = Decimal(median(per.get(k, ZERO) for k in before)) if before else None
+        rows.append((c, v, usual))
+    if not rows:
+        return []
+    rows.sort(key=lambda r: -r[1])
+    biggest = max(max(v, u or ZERO) for _, v, u in rows) or Decimal(1)
+    out = []
+    for c, v, u in rows:
+        if u is None:
+            change, direction = "", "flat"
+        elif u <= 0:
+            change, direction = "new this month", "up"
+        else:
+            d = v - u
+            if abs(d) < max(Decimal(5), u / 10):
+                change, direction = "as usual", "flat"
+            else:
+                change, direction = f"{'+' if d > 0 else '−'}{eur(abs(d))} vs usual", "up" if d > 0 else "down"
+        out.append(CatRow(c, group_of(c), icon_of(c), v, u, max(float(v / biggest * 100), 0.5),
+                          float(u / biggest * 100) if u and u > 0 else None, change, direction))
+    return out
+
+
+@dataclass
+class DayItem:
+    day: int
+    txn_id: int
+    merchant: str
+    category: str
+    amount: Decimal
+
+
+def month_payments(rows, month: str, habits: bool) -> list[DayItem]:
+    """Every spending payment of the month (your counted part), newest first: the list a click on a day filters."""
+    out = []
+    for r in rows:
+        if r.tx.month != month or r.tx.repayment or (habits and r.tx.one_off):
+            continue
+        amount = sum((x for kind, x in row_amounts(r.tx, r.label.kind) if kind == SPENDING), ZERO)
+        if amount > 0:
+            out.append(DayItem(r.tx.date.day, r.txn_id, r.tx.merchant, r.tx.category, amount))
+    out.sort(key=lambda x: (-x.day, -x.amount))
+    return out

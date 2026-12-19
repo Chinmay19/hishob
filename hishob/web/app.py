@@ -142,6 +142,7 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.filters["eur"] = eur
     templates.env.filters["eur2"] = eur2
+    templates.env.filters["monthname"] = lambda ym: viz.month_label(ym).split()[0]
     templates.env.globals.update(group_of=viz.group_of, icon_of=viz.icon_of, icons=viz.ICONS)
     token = secrets.token_urlsafe(32)                    # per process: a page from another origin cannot read it
 
@@ -181,8 +182,9 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     life_path = db_path.with_name("life.db")             # the shared core (G1): reached only through its service API
 
     @app.get("/")
-    def dashboard(request: Request, view: str = EVERYTHING):
+    def dashboard(request: Request, view: str = EVERYTHING, tab: str = "month", month: str = ""):
         view = HABITS if view == HABITS else EVERYTHING
+        tab = "lifetime" if tab == "lifetime" else "month"
         s = settings()
         with Store(db_path) as store:
             rows = labelled_rows(store, classifier(s, store))
@@ -203,18 +205,28 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
         by_id = {r.txn_id: r for r in rows}
         suggestions = [(by_id[x.txn_id], x.reason) for x in
                        once.suggest(rows, recurring, s.one_off_min if s else once.MIN_AMOUNT, s.one_off_factor if s else once.FACTOR)][:10]
+        habits = view == HABITS
+        common = dict(analysis=a, unlabelled=unlabelled, view=view, tab=tab, events=sorted(set(names.values()), key=str.casefold),
+                      track={i: (ev_of.get(i, ""), notes[i].note if i in notes else "") for i in set(notes) | set(ev_of)}, categories=cats)
+        if tab == "month":
+            nav = viz.month_nav(a, month)
+            in_month = [r.tx for r in rows if r.tx.month == nav.month]
+            ma = analyse(in_month, view=view) if any(not (habits and t.one_off) for t in in_month) else None
+            return page(request, "dashboard.html", **common, nav=nav, mkpis=viz.month_kpis(a, nav.month, eur),
+                        pace=viz.pace(rows, a, habits, nav.month), day=viz.daily(rows, nav.month, eur, habits),
+                        mcats=viz.month_categories(a, nav.month, eur), payments=viz.month_payments(rows, nav.month, habits),
+                        merchants=[(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in ma.top_merchants[:6]] if ma else [],
+                        largest=ma.largest[:6] if ma else [], income_cats=ma.income_by_category if ma else [],
+                        one_offs=[x for x in one_offs if x[1].month == nav.month])
         top = a.spend_by_category                              # all of them: each one links to its drill-down
         biggest = max((v for _, v in top), default=Decimal(1)) or Decimal(1)
-        habits = view == HABITS
         top_merchants = [(m, viz.group_of(m.category), viz.icon_of(m.category)) for m in a.top_merchants[:6]]
         fixed_rows = [(r, viz.group_of(r.category), viz.icon_of(r.category)) for r in a.recurring[:8]]
-        return page(request, "dashboard.html", analysis=a, unlabelled=unlabelled, top=top, biggest=biggest, view=view,
+        return page(request, "dashboard.html", **common, top=top, biggest=biggest,
                     kpis=viz.kpis(a, eur), cash=viz.cashflow(a, eur), trends=viz.trends(a, eur), segments=viz.where(a), pace=viz.pace(rows, a, habits),
                     cal=viz.calendar(rows, a, eur, habits), merchants=top_merchants, fixed=fixed_rows,
                     fixed_total=sum((r.monthly for r in a.recurring), Decimal(0)),
-                    one_offs=one_offs, suggestions=suggestions, events=sorted(set(names.values()), key=str.casefold),
-                    track={i: (ev_of.get(i, ""), notes[i].note if i in notes else "") for i in set(notes) | set(ev_of)},
-                    categories=cats, trips=trips[:6], trips_year=_year_cost(trips, a.end.year), owed=evs.owed_overall(rows),
+                    one_offs=one_offs, suggestions=suggestions, trips=trips[:6], trips_year=_year_cost(trips, a.end.year), owed=evs.owed_overall(rows),
                     months=a.months[-24:], month_max=max((max(m.income, m.spending) for m in a.months[-24:]), default=Decimal(1)) or Decimal(1))
 
     @app.get("/inbox")

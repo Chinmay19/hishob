@@ -141,7 +141,7 @@ def test_web_tracks_a_shared_payment_and_the_event_pages_show_what_is_owed(web, 
     ev_id = re.search(r'href="/events/(\d+)"', listing).group(1)
     page = client.get(f"/events/{ev_id}").text
     assert "€200.00" in page and "€800.00" in page and "€400.00" in page and "your share €200.00" in page
-    dash = client.get("/").text
+    dash = client.get("/?tab=lifetime").text
     assert "Trips &amp; events" in dash and "€400.00 owed to you" in dash
 
     bad = client.post("/track", json={"txn_ids": [n["Grocer"]], "share": "amount", "share_amount": "500"}, headers=h)

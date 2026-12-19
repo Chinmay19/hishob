@@ -110,3 +110,46 @@ def test_a_month_of_net_refunds_stays_on_the_chart():
     txs = [_spend(1, 1, "Start", day=1)] + [_spend(m, 100, "Shopping") for m in range(1, 6)] + [_spend(3, -400, "Shopping", day=20)]
     tile = w.trends(analyse(txs), eur).tiles[0]
     assert all(p.y <= 88 for p in tile.points)
+
+
+def test_month_widgets_pick_a_month_and_compare_it_with_the_one_before_and_the_usual(demo):
+    a = demo.analysis
+    nav = w.month_nav(a, "")
+    assert nav.month == a.months[-1].month and nav.next is None and nav.prev == a.months[-2].month
+    assert w.month_nav(a, "1999-01").month == nav.month                                       # unknown: the latest
+    mid = w.month_nav(a, a.months[3].month)
+    assert (mid.prev, mid.next) == (a.months[2].month, a.months[4].month) and not mid.partial
+
+    k = {x.key: x for x in w.month_kpis(a, a.months[5].month, eur)}
+    cur, prev = a.months[5], a.months[4]
+    assert k["spending"].value == eur(cur.spending)
+    assert k["spending"].vs_prev.endswith(f"vs {w._month_label(prev.month)}") and k["spending"].usual.startswith("usual ")
+    assert (k["spending"].trend == "up") == (cur.spending > prev.spending) and k["spending"].good is (cur.spending < prev.spending)
+
+    cats = w.month_categories(a, a.months[5].month, eur)
+    assert cats and cats[0].width == 100 or any(c.usual_x for c in cats)                      # the biggest bar or a usual mark fills the scale
+    assert [c.value for c in cats] == sorted((c.value for c in cats), reverse=True)
+    assert all(c.value == a.category_by_month[c.category][a.months[5].month] for c in cats)
+
+
+def test_daily_bars_and_payments_cover_one_month():
+    days = [(date(2026, 3, d), f"-{d}") for d in (2, 7, 7, 21)] + [(date(2026, 4, 1), "-50")]
+    rows = _rows(days)
+    for r in rows:
+        r.tx.kind = "spending"
+    day = w.daily(rows, "2026-03", eur, habits=False)
+    assert len(day.bars) == 31 and day.bars[6].value == D(14) and day.bars[0].h == 0
+    assert day.bars[20].h == max(b.h for b in day.bars) and "Sat 21 Mar" in day.busiest and day.bars[6].weekend and not day.bars[1].weekend
+    pays = w.month_payments(rows, "2026-03", habits=False)
+    assert [p.day for p in pays] == [21, 7, 7, 2] and sum(p.amount for p in pays) == D(37)
+    assert w.daily(rows, "2026-05", eur, habits=False) is None
+
+
+def test_pace_can_show_an_earlier_month():
+    days = [(date(2026, m, 1), "-100") for m in (1, 2, 3, 4)] + [(date(2026, 3, 15), "-40")]
+    rows = _rows(days)
+    for r in rows:
+        r.tx.kind = "spending"
+    a = analyse([r.tx for r in rows])
+    p = w.pace(rows, a, habits=False, month="2026-03")
+    assert p.month == "2026-03" and p.today == 31 and p.spent == D(140) and p.typical_total == D(100)

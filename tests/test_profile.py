@@ -235,7 +235,7 @@ def test_confirming_a_transfer_pair_locks_both_rows_and_undo_restores_them(demo,
     token = client.get("/imports").text.split('name="csrf-token" content="')[1].split('"')[0]
     data = client.get("/inbox/items").json()
     (pair,) = data["pairs"]
-    assert pair["out"]["account"] == "A" and pair["in"]["account"] == "B" and pair["check"] in {"match", "differ", "none"}
+    assert pair["out"]["account"] == "A" and pair["in"]["account"] == "B" and pair["check"] == "none"     # no counterparty numbers on these lines
     assert "ambiguous-transfer" in {i["kind"] for i in data["items"]}
     r = _post(client, token, "/inbox/transfer", {"txn_ids": pair["txn_ids"]})
     assert r.status_code == 200

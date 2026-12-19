@@ -231,3 +231,12 @@ def test_cli_import_is_repeatable_and_report_reads_the_database(demo, tmp_path, 
 def test_cli_report_without_a_database_explains_what_to_do(demo, tmp_path, capsys):
     assert main(["report", "--db", str(tmp_path / "missing.db"), "--env", str(demo.dir / "demo.env")]) == 2
     assert "import" in capsys.readouterr().err
+
+
+def test_a_loaded_row_says_whether_its_bank_line_had_a_counterparty_number_but_never_the_number(demo, tmp_path):
+    txs = fresh(demo).transactions
+    with Store(tmp_path / "a.db") as s:
+        s.import_file("full", sha("full"), "mixed", txs, demo.settings.registry)
+        loaded = s.load_transactions()
+    assert all(t.counterparty_account == "" for t in loaded)
+    assert sum(t.counterparty_numbered for t in loaded) == sum(bool(t.counterparty_account) for t in txs) > 0

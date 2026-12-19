@@ -224,10 +224,12 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
     @app.get("/inbox/items")
     def inbox_items():
         """The queue as JSON; the page builds its DOM from it with textContent only."""
+        s = settings()
         with Store(db_path) as store:
-            rows = labelled_rows(store, classifier(settings(), store))
+            rows = labelled_rows(store, classifier(s, store))
             ib = needs.build(rows)
             pairs = prof.transfer_pairs(rows)
+            by_id = {r.txn_id: r for r in rows}
             categories = fixes.category_kinds(store)
         return {
             "uncategorised_total": str(ib.uncategorised_total), "uncategorised_eur": eur(ib.uncategorised_total),
@@ -237,7 +239,8 @@ def create_app(db_path: Path, env_path: Path, rules: Callable[[], list] | None =
                        "txn_ids": i.txn_ids, "example_id": i.example_id, "has_name": i.has_name, "first": i.first,
                        "last": i.last, "sample": i.sample, "suggestions": i.suggestions} for i in ib.items],
             "pairs": [{"key": f"pair|{p.out_id}|{p.in_id}", "txn_ids": [p.out_id, p.in_id], "date": p.date, "amount": eur2(p.amount),
-                       "from_account": p.from_account, "to_account": p.to_account} for p in pairs],
+                       "from_account": p.from_account, "to_account": p.to_account,
+                       **prof.pair_details(p, by_id, s.registry if s else None)} for p in pairs],
         }
 
     @app.post("/inbox/transfer")

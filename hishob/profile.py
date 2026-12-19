@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from .accounts import mask
 from .analysis import row_amounts
 from .classify import Label
 from .models import CARD_PAYMENT, INCOME, INVESTMENT, SPENDING, TRANSFER, Transaction
@@ -124,6 +125,23 @@ def transfer_pairs(rows) -> list[Pair]:
             used.add(match.txn_id)
             out.append(Pair(o.txn_id, match.txn_id, str(o.tx.date), match.tx.amount, o.tx.account, match.tx.account))
     return out
+
+
+def pair_details(pair: Pair, by_id: dict, registry) -> dict:
+    """What the page shows to make a transfer pair checkable: each leg's date, account and that account's own number from
+    .env (masked to its last 4 characters, accounts.mask), and what the bank line says about the other side.
+
+    The database never keeps a counterparty's account number (only a keyed hash), so the other side is described, not
+    shown: `numbered` says the bank line had an account number. That number is never one of yours, or the pair would
+    already be a transfer. `check`: "differ" if a line names some other account, else "none" (no numbers on the lines)."""
+    def leg(t):
+        own = registry.numbers(t.account) if registry else []
+        return {"date": str(t.date), "account": t.account, "own": mask(own[0]) if own else "",
+                "numbered": bool(t.counterparty_account) or t.counterparty_numbered,
+                "name": t.counterparty_name.strip(), "desc": t.description.strip()[:80]}
+
+    o, i = leg(by_id[pair.out_id].tx), leg(by_id[pair.in_id].tx)
+    return {"out": o, "in": i, "check": "differ" if o["numbered"] or i["numbered"] else "none"}
 
 
 def investing_by_month(rows, target: Decimal | None) -> list[tuple[str, Decimal, Decimal | None]]:

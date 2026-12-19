@@ -95,6 +95,27 @@ def test_transfer_pairs_match_the_same_amount_across_accounts_within_a_day():
     assert [(p.out_id, p.in_id, p.amount) for p in prof.transfer_pairs(rows)] == [(1, 2, D("500"))]
 
 
+def test_pair_details_show_masked_own_numbers_and_what_each_bank_line_says():
+    reg = AccountRegistry({"A": ["NL00BANK0000001111"], "B": ["NL00BANK0000002222"]})
+
+    def legs(out_cp="", in_numbered=False):
+        o = tx("-17.99", name="ALEX EXAMPLE", account="A", day=10, desc="to savings")
+        o.counterparty_account = out_cp                                     # freshly parsed: the raw number
+        i = tx("17.99", name="ALEX EXAMPLE", account="B", day=11)
+        i.counterparty_numbered = in_numbered                               # loaded from the database: only a flag
+        lab = Label("spending", "x", "x", "default", 0.0)
+        return {1: LabelledRow(1, o, lab, False, True), 2: LabelledRow(2, i, lab, False, True)}
+
+    pair = prof.Pair(1, 2, "2026-03-10", D("17.99"), "A", "B")
+    d = prof.pair_details(pair, legs(), reg)
+    assert (d["out"]["own"], d["in"]["own"], d["check"]) == ("…1111", "…2222", "none")
+    assert d["out"]["date"] == "2026-03-10" and d["in"]["date"] == "2026-03-11" and d["out"]["name"] == "ALEX EXAMPLE"
+    assert "0000001111" not in repr(d)                                                  # never a full number
+    assert prof.pair_details(pair, legs(out_cp="NL00BANK0000009999"), reg)["check"] == "differ"
+    assert prof.pair_details(pair, legs(in_numbered=True), reg)["in"]["numbered"] is True
+    assert prof.pair_details(pair, legs(), None)["out"]["own"] == ""                    # no .env: no own numbers
+
+
 def test_toml_export_escapes_text():
     text = prof.to_toml([item(name='Pay "main"', pattern="a\\b", amount=D("10.50"), day_from=1, day_to=3)], D("300"))
     assert 'name = "Pay \\"main\\""' in text and 'pattern = "a\\\\b"' in text
@@ -214,6 +235,7 @@ def test_confirming_a_transfer_pair_locks_both_rows_and_undo_restores_them(demo,
     token = client.get("/imports").text.split('name="csrf-token" content="')[1].split('"')[0]
     data = client.get("/inbox/items").json()
     (pair,) = data["pairs"]
+    assert pair["out"]["account"] == "A" and pair["in"]["account"] == "B" and pair["check"] in {"match", "differ", "none"}
     assert "ambiguous-transfer" in {i["kind"] for i in data["items"]}
     r = _post(client, token, "/inbox/transfer", {"txn_ids": pair["txn_ids"]})
     assert r.status_code == 200

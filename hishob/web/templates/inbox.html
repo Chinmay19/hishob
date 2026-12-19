@@ -7,7 +7,8 @@
 <section class="card"><ul id="queue" class="inbox"></ul><p id="empty" class="muted" hidden>Nothing needs your attention. Every transaction has a category.</p></section>
 <section class="card" id="pairbox" hidden><h2>Moves between your own accounts?</h2>
   <p class="muted small">Money left one of your accounts and the same amount arrived in another within a day. Confirm to count both as an
-    internal transfer (not spending, not income). Adding the account number to <code>.env</code> does this for good.</p>
+    internal transfer (not spending, not income). Each side shows your account with its number from <code>.env</code> (last 4
+    characters) and what its bank line says. Adding the account number to <code>.env</code> does this for good.</p>
   <ul id="pairs" class="inbox"></ul></section>
 <section class="card" id="laterbox" hidden><h2>Review later</h2><ul id="later" class="inbox"></ul></section>
 {% if demo %}<p class="muted small">Demo mode: changes go to the temporary demo database.</p>{% endif %}

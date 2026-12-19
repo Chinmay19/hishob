@@ -19,7 +19,8 @@ class Transaction:
     account: str                 # alias from .env, e.g. "BUNQ_MAIN", or "AMEX"
     source: str                  # "abn" | "bunq" | "amex"
     counterparty_name: str = ""
-    counterparty_account: str = ""   # raw number from the file ("" if none)
+    counterparty_account: str = ""   # raw number from the file ("" if none); never stored, so "" once loaded from the database
+    counterparty_numbered: bool = False   # loaded from the database: the bank line had a counterparty account number (stored only as a hash)
     description: str = ""
     txn_type: str = ""           # e.g. "SEPA Overboeking", "BEA", "GEA"
     source_file: str = ""

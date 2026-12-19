@@ -389,3 +389,4 @@ def test_category_table_fits_its_card_and_keeps_the_exact_reason_in_a_tooltip(we
     page = web.client.get("/category/Groceries").text
     assert '<div class="scroll"><table class="txns fit">' in page
     assert '<span title="rule:' in page and '<td class="acts">' in page
+    assert 'id="selhint"' in page and 'class="muted small acc-inline"' in page and '<td class="acc">' in page   # narrow: Account folds under the merchant

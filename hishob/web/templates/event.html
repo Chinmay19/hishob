@@ -24,5 +24,5 @@
   {% else %}<p class="muted">No transactions are linked to this event any more.</p>{% endif %}
 </section>
 {% endblock %}
-{% block dialogs %}{{ track_dialog(events) }}{% endblock %}
+{% block dialogs %}{{ track_dialog(events, categories) }}{% endblock %}
 {% block scripts %}<script src="/static/track.js"></script>{% endblock %}

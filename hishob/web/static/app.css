@@ -315,3 +315,11 @@ details.numbers summary { cursor: pointer; color: var(--fg-subtle); font-size: 1
 details.numbers .scroll { overflow-x: auto; }
 .wrap a.trend { text-decoration: none; }
 .trend:hover .nm { text-decoration: underline; }
+
+/* track dialog: checkbox rows outside a fieldset, and the tucked-away one-off */
+dialog label.check { flex-direction: row; align-items: center; flex-wrap: wrap; font-size: 13px; font-weight: 465; color: var(--fg); }
+dialog details.trmore { margin: 12px 0; font-size: 12px; color: var(--fg-subtle); }
+dialog details.trmore summary { cursor: pointer; }
+dialog details.trmore label { margin: 8px 0 0; }
+.profileform label:has(#itemtype) { grid-column: span 2; }
+.profileform .hint { grid-column: 1 / -1; margin: -4px 0 0; }

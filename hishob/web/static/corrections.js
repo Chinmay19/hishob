@@ -106,21 +106,10 @@
   }
 
   function wire() {
-    const picks = () => [...document.querySelectorAll(".pick:checked")];
-    const sync = () => {
-      const n = picks().length, bar = $("bulkbar");
-      if (!bar) return;
-      bar.hidden = n === 0; const hint = $("selhint"); if (hint) hint.hidden = n > 0; say($("bulkcount"), `${n} selected`);
-    };
     document.querySelectorAll(".chg").forEach((b) => b.addEventListener("click", () => {
       const tr = b.closest("tr");
       open([Number(tr.dataset.id)], `${tr.dataset.merchant || "Transaction"} · ${tr.dataset.amount}`, tr.dataset.cp === "1", tr.dataset.cpname);
     }));
-    document.querySelectorAll(".pick").forEach((c) => c.addEventListener("change", sync));
-    const all = $("selall");
-    if (all) all.addEventListener("change", () => { document.querySelectorAll(".pick").forEach((c) => { c.checked = all.checked; }); sync(); });
-    const go = $("bulkgo");
-    if (go) go.addEventListener("click", () => { const rows = picks().map((c) => c.closest("tr")); open(rows.map((r) => Number(r.dataset.id)), `${rows.length} transactions selected`, false, ""); });
   }
 
   $("fixcat").addEventListener("change", () => { $("newwrap").hidden = $("fixcat").value !== "__new__"; later(); });

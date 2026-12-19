@@ -348,7 +348,8 @@ def test_bulk_change_sets_manual_labels_and_a_new_category_is_created_inline(web
 def test_category_page_has_the_dialog_and_wiring_without_inline_script(web):
     import_all(web)
     page = web.client.get("/category/Groceries").text
-    assert 'id="fix"' in page and "corrections.js" in page and 'id="bulkbar"' in page and 'class="link chg"' in page
+    assert 'id="fix"' in page and "corrections.js" in page and 'class="link chg"' in page
+    assert 'type="checkbox"' not in page.split('<dialog')[0] and 'id="bulkbar"' not in page        # no row checkboxes: Change does it
     assert "<script>" not in page and "onclick=" not in page
     js = (Path(__file__).parent.parent / "hishob" / "web" / "static" / "corrections.js").read_text()
     assert "innerHTML" not in js
@@ -389,4 +390,4 @@ def test_category_table_fits_its_card_and_keeps_the_exact_reason_in_a_tooltip(we
     page = web.client.get("/category/Groceries").text
     assert '<div class="scroll"><table class="txns fit">' in page
     assert '<span title="rule:' in page and '<td class="acts">' in page
-    assert 'id="selhint"' in page and 'class="muted small acc-inline"' in page and '<td class="acc">' in page   # narrow: Account folds under the merchant
+    assert 'class="muted small acc-inline"' in page and '<td class="acc">' in page   # narrow: Account folds under the merchant

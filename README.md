@@ -134,11 +134,18 @@ version running while you change the code. It mounts `data/`, `.env` and `rules.
 (default: the folder that holds `compose.yaml`). The image itself contains only the app (see `.dockerignore`).
 
 ```bash
-docker compose up -d --build        # start, and update to the latest main
+make update     # back up data/, rebuild from the latest main, restart, wait until healthy
+make status     # state, health and app version
+make logs       # what it is doing
+make backup     # copy data/ to backups/ (stops the app for the copy)
+make stop       # stop
+make help       # every target; make where shows the folders it uses
 open http://127.0.0.1:8100          # this computer only: the port is published on 127.0.0.1
-docker compose logs -f              # what it is doing
-docker compose down                 # stop
 ```
+
+The targets use `~/hishob-prod` if it holds a `compose.yaml` (with `HISHOB_DIR` in its `.env`), otherwise this repo.
+Override with `make update PROD_DIR=/some/folder`. Without make: `docker compose up -d --build` does the update, but
+does not back up first.
 
 - **One app per database.** Do not run `serve` on the same `data/` while the container is running.
 - **Back up `data/` before updating** (copy the folder, `.secret` included). A newer `main` may migrate the database, and an

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.8.0](https://github.com/Chinmay19/hishob/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* month-first dashboard with interactive charts ([#103](https://github.com/Chinmay19/hishob/issues/103)) ([48fe9b3](https://github.com/Chinmay19/hishob/commit/48fe9b3ad70f3d266e38f1e29e3bea5c04d22b8d))
+* show both sides and your account numbers on transfer pairs ([#101](https://github.com/Chinmay19/hishob/issues/101)) ([9837c77](https://github.com/Chinmay19/hishob/commit/9837c775286a81ae97c6877011009d4baf07c8e2))
+* the month's categories as a donut, with each category's payments and trend ([#105](https://github.com/Chinmay19/hishob/issues/105)) ([4f3a4a7](https://github.com/Chinmay19/hishob/commit/4f3a4a72216e3d42aefd3fc61bce020997a16440))
+
+
+### Bug fixes
+
+* keep the transactions table inside its card ([#100](https://github.com/Chinmay19/hishob/issues/100)) ([815c1b3](https://github.com/Chinmay19/hishob/commit/815c1b3f6520443483f2cda04816485db1214987))
+* remove the row checkboxes from category pages ([#104](https://github.com/Chinmay19/hishob/issues/104)) ([07e5cd6](https://github.com/Chinmay19/hishob/commit/07e5cd680d8290bb342732a2073c44899ea7afcd))
+* transactions table on narrow windows, and say what the checkboxes do ([#102](https://github.com/Chinmay19/hishob/issues/102)) ([b076959](https://github.com/Chinmay19/hishob/commit/b07695900086b40ff451bef845015550aa3e47fa))
+
+
+### Documentation
+
+* require a clickable HTML mockup for every visible change ([#98](https://github.com/Chinmay19/hishob/issues/98)) ([d043e22](https://github.com/Chinmay19/hishob/commit/d043e22e0a752c5dc7dc3ec18c02bbc10c44af4e))
+
+
+### Chores
+
+* **deps:** Bump the python-deps group with 2 updates ([#107](https://github.com/Chinmay19/hishob/issues/107)) ([9c6de5f](https://github.com/Chinmay19/hishob/commit/9c6de5f19bcbba626e285388f6de3c7bac637574))
+* make targets for the Docker prod copy ([#99](https://github.com/Chinmay19/hishob/issues/99)) ([fbd45ab](https://github.com/Chinmay19/hishob/commit/fbd45ababe73c503f97cea5a85f3b651f9e23e0f))
+
 ## [0.7.0](https://github.com/Chinmay19/hishob/compare/v0.6.0...v0.7.0) (2026-12-19)
 
 
